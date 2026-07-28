@@ -1,0 +1,43 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  @apply bg-bg text-text-primary font-sans;
+  font-size: 13px;
+}
+
+.page-title {
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.card-value {
+  font-size: 24px;
+  font-weight: 800;
+}
+
+.table-header {
+  font-size: 11px;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+.label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.input {
+  @apply w-full rounded-control border border-border px-3.5 py-2.5 text-sm focus:border-primary focus:outline-none;
+}
+
+.btn-primary {
+  @apply rounded-control bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary/90;
+}
+
+.btn-secondary {
+  @apply rounded-control bg-slate-100 px-4 py-2 text-sm font-medium text-text-primary hover:bg-slate-200;
+}
