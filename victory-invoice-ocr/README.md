@@ -43,10 +43,25 @@ OCR is AWS Textract only (see below) — neither section calls Anthropic, Claude
 
 ## Data persistence
 
-Both sections are backed by a single local SQLite database (`backend/storage/app.db`, created
-automatically on first run) — see `backend/app/db.py`. This replaced the original in-memory-only
-invoice store, so invoice and bank data now both survive a backend restart. No external database
-is required; this is sufficient for a small internal tool used over a private link.
+Set `DATABASE_URL` (see `backend/.env.example`) to run against **AWS RDS PostgreSQL** — required
+before any real client data is uploaded. All tables live under a dedicated `victory` Postgres
+schema (never `public`), isolated from other apps sharing the same RDS instance (e.g. EstateCFO):
+no shared table names, no risk of a query crossing over. The connection requires TLS
+(`sslmode=require`) — the app refuses a plaintext connection.
+
+Leave `DATABASE_URL` unset and the app falls back to a local SQLite file
+(`backend/storage/app.db`) — convenient for local dev with zero external dependencies, but
+**not encrypted at rest and not acceptable for real client data.**
+
+**Migrating existing SQLite data to Postgres**: once `DATABASE_URL` is set,
+```bash
+cd backend
+python scripts/migrate_to_postgres.py                        # migrate + verify, reports only
+python scripts/migrate_to_postgres.py --delete-source-on-success  # also removes the old SQLite file
+```
+The script copies every row from SQLite into the `victory` schema, then verifies each table's row
+count matches exactly before doing anything destructive — it will not delete the source file (even
+with the flag) if even one table's count is off, and prints exactly which table mismatched.
 
 ## Invoice Processing — what is and isn't extracted
 
@@ -72,11 +87,14 @@ workbook with per-account recon tabs), the app specifically reads the sheet name
 Transactions"** — not whichever sheet happens to be active — and ignores the others. See
 `_select_worksheet()` in `bank_import.py`.
 
-**Bank Account No.**: this field is expected pre-shortened by the source data (e.g. `"BOA 0593"`).
-It's displayed as-is everywhere — nothing further to mask. On upload, any value that looks like it
-might actually be a full/unshortened account number (6+ consecutive digits, or longer than the
-expected `BANK ####` pattern) is flagged as a data-quality warning (`bank_account_flagged`),
-returned in the upload response, and surfaced as a dashboard insight — never silently accepted.
+**Bank Account No.**: this field is expected pre-shortened by the source data (e.g. `"BOA 0593"`)
+and is displayed as-is when it matches that shape — nothing further to mask there. On upload, any
+value that looks like it might actually be a full/unshortened account number (6+ consecutive
+digits, or longer than the expected `BANK ####` pattern) is flagged as a data-quality warning
+(`bank_account_flagged`) **and masked to last-4** (`mask_bank_account_no()` in `bank_import.py`)
+before it is ever assigned to a row — the source file's claim that it's already shortened is never
+trusted blindly. The raw value never reaches the database, an API response, or an export file;
+verified directly against the raw SQLite/Postgres row, not just the API layer.
 
 **Categorization**: matches Function Name first against a mapping-style rule table (Victory's
 source data typically already carries a pre-set category label there); falls back to Party
@@ -173,18 +191,38 @@ App runs at `http://localhost:5173/app/<your-slug>`.
 - **No AI/LLM API for Bank Categorization (verified)**: `categorization.py`, `bank_import.py`,
   `bank_service.py`, and `bank.py` import nothing but the standard library, SQLAlchemy, and
   openpyxl — grep the backend for `anthropic|openai|claude|gpt` and only explanatory comments match.
+- **Bank Account No. masking (Bank Categorization, verified not assumed)**: any value that fails
+  the pre-shortened-format check is masked to last-4 (`mask_bank_account_no()`) before it's
+  assigned into a row dict — verified with a real 9-digit test value against the API response, the
+  exported Excel file (byte-level check of the masked characters), and the raw database row
+  directly. The unmasked value never reaches any of the three.
 - **Private URL**: every API route is under `/api/{slug}/...`; a wrong slug returns a generic 404
-  (not a 403).
+  (not a 403) — verified: the retired demo slug now 404s.
 - **Passcode**: sent as `X-App-Passcode` header, checked with `hmac.compare_digest`; stored in
-  `sessionStorage`, not `localStorage`.
-- **Rate limiting**: both `/invoices/upload` and `/bank/upload` are limited to `RATE_LIMIT`
-  (default `20/hour`) per client IP via `slowapi` — the same guardrail covers both sections.
+  `sessionStorage`, not `localStorage`. **Rotate both the slug and passcode any time either has
+  been exposed anywhere** (chat transcript, ticket, screen share, committed file) — treat exposure
+  as compromise, not a cosmetic concern. Current values live only in `backend/.env`, never in this
+  README or `.env.example`.
+- **Rate limiting**: `/invoices/upload`, `/invoices/import`, and `/bank/upload` are all limited to
+  `RATE_LIMIT` (default `20/hour`) per client IP via `slowapi`.
 - **File lifecycle**: invoice files are deleted immediately after Textract extraction completes
   (success or failure); a `purge_expired_files` sweep also runs on every API call as a backstop.
   Bank transaction *files* aren't retained at all past the parse step — only the structured,
   categorized rows are persisted.
-- **HTTPS**: enforced at the deployment/hosting layer.
-- **AWS credentials**: never hardcoded — standard boto3 credential chain.
+- **CORS**: `CORS_ORIGINS` is never `*` — verified an arbitrary `Origin` header (a fake
+  `https://evil-example.com`) gets no `Access-Control-Allow-Origin` response header and its
+  preflight `OPTIONS` request is rejected with 400, while the configured origin passes normally.
+  **Must be updated from the `localhost:5173` dev default to the real production frontend domain
+  once deployed** — not yet done, since nothing is deployed yet.
+- **HTTPS**: not yet verified — nothing is deployed yet. Render enforces HTTPS by default on both
+  `*.onrender.com` subdomains and custom domains (auto-provisioned certs), but this needs an
+  explicit check once the app is actually deployed, not assumed in advance.
+- **AWS credentials**: never hardcoded — standard boto3 credential chain. The `victory-ocr-backend`
+  IAM user is scoped to only `textract:AnalyzeExpense` and S3 on the staging bucket — confirmed it
+  cannot even read RDS instance metadata (`AccessDenied` on `rds:DescribeDBInstances`), which is
+  correct least-privilege behavior, not a bug.
+- **Database**: see [Data persistence](#data-persistence) — RDS Postgres with TLS required and a
+  dedicated `victory` schema, or local SQLite (dev only, unencrypted, not for real client data).
 
 ## S3 bucket setup (Invoice Processing, multi-page PDFs only)
 

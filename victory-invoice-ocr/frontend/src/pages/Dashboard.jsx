@@ -1,23 +1,33 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Sidebar from '../components/Sidebar.jsx'
 import DashboardView from './DashboardView.jsx'
+import TrendsView from './TrendsView.jsx'
 import InvoiceProcessing from './InvoiceProcessing.jsx'
 import BankCategorization from './BankCategorization.jsx'
 import ChartOfAccounts from './ChartOfAccounts.jsx'
-import VendorsParties from './VendorsParties.jsx'
+import VendorDashboard from './VendorDashboard.jsx'
 import RelatedPartyLoans from './RelatedPartyLoans.jsx'
 import PersonalExpenseFlag from './PersonalExpenseFlag.jsx'
 import BankExport from './BankExport.jsx'
 import CeoDashboard from '../ceo/CeoDashboard.jsx'
+import CeoReferenceDashboard from './CeoReferenceDashboard.jsx'
+import CeoOverviewReal from './CeoOverviewReal.jsx'
+import CategoryKpisReal from './CategoryKpisReal.jsx'
+import BreakdownReal from './BreakdownReal.jsx'
 import { makeClient } from '../api'
 
 const PAGES = {
   dashboard: DashboardView,
+  trends: TrendsView,
+  ceoOverviewReal: CeoOverviewReal,
+  categoryKpisReal: CategoryKpisReal,
+  breakdownReal: BreakdownReal,
   ceo: CeoDashboard,
+  ceoRef: CeoReferenceDashboard,
   invoices: InvoiceProcessing,
   bank: BankCategorization,
   coa: ChartOfAccounts,
-  vendors: VendorsParties,
+  vendors: VendorDashboard,
   loans: RelatedPartyLoans,
   personal: PersonalExpenseFlag,
   export: BankExport,

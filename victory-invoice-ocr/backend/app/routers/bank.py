@@ -8,7 +8,7 @@ from app.limiter import limiter
 from app.services import bank_service
 from app.services.bank_export import generate_bank_excel
 from app.services.bank_import import ImportError_, parse_bank_file
-from app.services.categorization import QB_ACCOUNTS
+from app.services.categorization import CATEGORY_GROUPS, QB_ACCOUNTS
 
 router = APIRouter(
     prefix="/api/{slug}/bank",
@@ -32,8 +32,11 @@ async def upload_bank_file(request: Request, slug: str, file: UploadFile):
 
 
 @router.get("/transactions")
-def get_transactions(slug: str, property: str | None = None, entity: str | None = None, status: str | None = None, q: str | None = None):
-    return bank_service.list_transactions(property_name=property, entity=entity, status=status, q=q)
+def get_transactions(
+    slug: str, property: str | None = None, entity: str | None = None,
+    status: str | None = None, category: str | None = None, q: str | None = None,
+):
+    return bank_service.list_transactions(property_name=property, entity=entity, status=status, category=category, q=q)
 
 
 class TransactionUpdate(BaseModel):
@@ -65,6 +68,11 @@ def get_accounts(slug: str):
     return QB_ACCOUNTS
 
 
+@router.get("/categories")
+def get_categories(slug: str):
+    return CATEGORY_GROUPS
+
+
 @router.get("/coa")
 def get_coa(slug: str, property: str | None = None, entity: str | None = None):
     return bank_service.coa_summary(property_name=property, entity=entity)
@@ -91,8 +99,11 @@ def get_personal_expenses(slug: str, property: str | None = None, entity: str | 
 
 
 @router.get("/export")
-def export_bank_excel(slug: str, property: str | None = None, entity: str | None = None, status: str | None = None):
-    transactions = bank_service.list_transactions(property_name=property, entity=entity, status=status)
+def export_bank_excel(
+    slug: str, property: str | None = None, entity: str | None = None,
+    status: str | None = None, category: str | None = None,
+):
+    transactions = bank_service.list_transactions(property_name=property, entity=entity, status=status, category=category)
     if not transactions:
         raise HTTPException(status_code=400, detail="No transactions match the current filters to export.")
     content = generate_bank_excel(transactions)

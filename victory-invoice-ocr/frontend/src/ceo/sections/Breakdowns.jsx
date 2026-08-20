@@ -1,6 +1,6 @@
 import ValueTable from '../components/ValueTable.jsx'
 import { fmtCur } from '../ceoFormat'
-import { categoryTransactions, ENTITIES, PROPERTIES } from '../ceoData'
+import { categoryTransactions, ENTITIES, PROPERTIES, insurancePolicies, subscriptions } from '../ceoData'
 import { apInvoices } from '../ceoData'
 
 export default function Breakdowns({ entity, property }) {
@@ -34,8 +34,11 @@ export default function Breakdowns({ entity, property }) {
   })
   const vendorRows = Object.values(byVendor).sort((a, b) => b.amount - a.amount).map((v) => [v.vendor, fmtCur(v.amount), String(v.count), fmtCur(Math.round(v.amount / v.count))])
 
-  const insurance = rows.filter((r) => r.item === 'Insurance').reduce((a, r) => a + r.amount, 0)
-  const taxes = rows.filter((r) => r.item === 'Property Taxes' || r.item === 'Taxes & Licenses').reduce((a, r) => a + r.amount, 0)
+  const insuranceRows = insurancePolicies.map((p) => [p.type, p.provider, fmtCur(p.amount), p.frequency])
+  const insuranceTotal = insurancePolicies.reduce((a, p) => a + p.amount, 0)
+
+  const subscriptionRows = subscriptions.map((s) => [s.service, s.category, fmtCur(s.amount), s.frequency])
+  const subscriptionTotal = subscriptions.reduce((a, s) => a + s.amount, 0)
 
   return (
     <div className="cd-content">
@@ -63,15 +66,29 @@ export default function Breakdowns({ entity, property }) {
 
       <div className="cd-grid-2">
         <section className="cd-card">
-          <div className="cd-panel-head"><h3>Insurance &amp; Taxes</h3></div>
+          <div className="cd-panel-head">
+            <h3>Insurance Payments</h3>
+            <p className="cd-subtle">By policy type, current period</p>
+          </div>
           <div className="cd-panel-body">
-            <ValueTable headers={['Category', 'Amount']} rows={[['Insurance', fmtCur(insurance)], ['Property Taxes / Licenses', fmtCur(taxes)]]} />
+            <ValueTable
+              headers={['Policy Type', 'Provider', 'Amount', 'Frequency']}
+              rows={insuranceRows}
+              totalRow={['Total', '', fmtCur(insuranceTotal), '']}
+            />
           </div>
         </section>
         <section className="cd-card">
-          <div className="cd-panel-head"><h3>Subscriptions</h3></div>
+          <div className="cd-panel-head">
+            <h3>Subscriptions</h3>
+            <p className="cd-subtle">Recurring software/service charges, monthly equivalent — portfolio level, not entity/property scoped</p>
+          </div>
           <div className="cd-panel-body">
-            <p className="cd-subtle">Recurring software/service charges — portfolio level, not entity/property scoped</p>
+            <ValueTable
+              headers={['Service', 'Category', 'Amount', 'Frequency']}
+              rows={subscriptionRows}
+              totalRow={['Total', '', fmtCur(subscriptionTotal), '']}
+            />
           </div>
         </section>
       </div>

@@ -1,5 +1,4 @@
 export default function ScopeBar({ entities, properties, entity, property, onEntityChange, onPropertyChange }) {
-  const badge = `Viewing: ${entity || 'All Entities'} × ${property || 'All Properties'}`
   return (
     <div className="scope-bar">
       <span className="sl">Entity</span>
@@ -12,7 +11,6 @@ export default function ScopeBar({ entities, properties, entity, property, onEnt
         <option>All Properties</option>
         {properties.map((p) => <option key={p}>{p}</option>)}
       </select>
-      <span className="scope-badge">{badge}</span>
     </div>
   )
 }

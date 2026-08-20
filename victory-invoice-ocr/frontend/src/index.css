@@ -57,7 +57,7 @@ body{ margin:0; font-family:var(--sans); background:var(--paper); color:var(--in
 .upload-zone{
   background:linear-gradient(135deg, var(--navy), var(--navy-2)); border-radius:16px; padding:34px 36px;
   margin-bottom:24px; color:#fff; display:flex; align-items:center; justify-content:space-between; gap:24px;
-  border:1px dashed rgba(255,255,255,.25); position:relative; overflow:hidden; flex-wrap:wrap;
+  border:1px dashed rgba(255,255,255,.25); border-bottom:3px solid var(--blue); position:relative; overflow:hidden; flex-wrap:wrap;
 }
 .upload-zone::after{ content:''; position:absolute; inset:0; background:radial-gradient(circle at 85% 20%, rgba(59,91,254,.25), transparent 60%);}
 .upload-zone .uz-left{ position:relative; z-index:1;}
@@ -82,9 +82,12 @@ body{ margin:0; font-family:var(--sans); background:var(--paper); color:var(--in
 .card .cardsub{ font-size:11.5px; color:var(--ink-soft); margin:0;}
 .empty-note{ font-size:12.5px; color:var(--ink-soft); padding:14px 2px;}
 
-.filters{ display:flex; gap:8px; flex-wrap:wrap;}
-.filters select{ font-size:12px; border:1px solid var(--line); border-radius:8px; padding:7px 10px; background:#fff; color:var(--ink); font-weight:600;}
-.filters input[type=text]{ font-size:12px; border:1px solid var(--line); border-radius:8px; padding:7px 10px; background:#fff; color:var(--ink); min-width:200px;}
+.filters{ display:flex; gap:8px; flex-wrap:wrap; align-items:center;}
+.filters select{
+  font-size:12px; border:1px solid var(--line); border-radius:8px; padding:7px 10px; background:#fff; color:var(--ink); font-weight:600;
+  max-width:170px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.filters input[type=text]{ font-size:12px; border:1px solid var(--line); border-radius:8px; padding:7px 10px; background:#fff; color:var(--ink); width:200px;}
 
 table.review{ border-collapse:collapse; width:100%; font-size:12.5px;}
 table.review th{ text-align:left; padding:9px 10px; color:var(--ink-soft); font-weight:700; font-size:10px; text-transform:uppercase; letter-spacing:.04em; border-bottom:2px solid var(--line); white-space:nowrap;}
@@ -170,7 +173,10 @@ table.review tr:hover td{ background:#FAFBFC;}
   border-radius:12px; padding:12px 16px; margin-bottom:20px; flex-wrap:wrap;
 }
 .scope-bar .sl{ font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--ink-soft);}
-.scope-bar select{ font-size:13px; border:1px solid var(--line); border-radius:8px; padding:8px 12px; background:#fff; color:var(--ink); font-weight:700; min-width:170px;}
+.scope-bar select{
+  font-size:13px; border:1px solid var(--line); border-radius:8px; padding:8px 12px; background:#fff; color:var(--ink); font-weight:700;
+  min-width:170px; max-width:220px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
 .scope-bar input[type=text]{ font-size:13px; border:1px solid var(--line); border-radius:8px; padding:8px 12px; background:#fff; color:var(--ink); flex:1; min-width:160px;}
 .scope-badge{ margin-left:auto; font-size:11.5px; font-weight:700; padding:6px 12px; border-radius:20px; background:var(--blue-soft); color:var(--blue); white-space:nowrap;}
 
@@ -192,6 +198,54 @@ table.pivot tr.flagged td{ background:linear-gradient(90deg, rgba(217,119,6,.06)
 table.pivot tr.total-row td{ background:#FFF9E0; font-weight:800; border-top:2px solid var(--navy);}
 table.pivot .zero{ color:#C4CCD6;}
 .cat-flag{ display:inline-block; margin-left:6px; font-size:9px; background:var(--amber-soft); color:var(--amber); padding:2px 6px; border-radius:10px; font-weight:700; vertical-align:middle;}
+.category-tag{ display:inline-block; font-size:10px; font-weight:600; color:var(--ink-soft); background:var(--paper); border:1px solid var(--line); padding:2px 8px; border-radius:10px; white-space:nowrap;}
+
+/* Expense Breakup — Category + Function Name nested view, matches the
+   Expense_Breakup_Category_FunctionName_Clubbed.html reference exactly. */
+.section-card{ background:var(--card); border:1px solid var(--line); border-radius:14px; padding:22px 24px; margin-bottom:22px; box-shadow:0 1px 2px rgba(20,32,46,.04);}
+.sec-title{ font-size:15px; font-weight:800; margin:0 0 3px;}
+.sec-sub{ font-size:12px; color:var(--ink-soft); margin:0 0 18px;}
+
+.kpi-row{ display:grid; grid-template-columns:repeat(4,1fr); gap:1px; background:var(--line); border:1px solid var(--line); border-radius:10px; overflow:hidden; margin-bottom:16px;}
+.kpi-cell{ background:var(--card); padding:13px 16px;}
+.kpi-cell .kl{ font-size:9px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-soft); font-weight:700; margin-bottom:6px;}
+.kpi-cell .kv{ font-size:15px; font-weight:800; font-family:var(--mono);}
+.kpi-cell.warn{ background:var(--amber-soft);}
+.kpi-cell.warn .kv{ color:var(--amber);}
+
+.cat-group{ border:1px solid var(--line); border-radius:10px; margin-bottom:10px; overflow:hidden;}
+.cat-header{ display:flex; align-items:center; justify-content:space-between; padding:14px 16px; background:#F5F7FA; cursor:pointer; user-select:none;}
+.cat-header:hover{ background:#ECEFF3;}
+.cat-header .ch-left{ display:flex; align-items:center; gap:10px;}
+.cat-header .chev{ font-size:10px; color:var(--ink-soft); transition:transform .15s; display:inline-block;}
+.cat-header.open .chev{ transform:rotate(90deg);}
+.cat-header .cname{ font-weight:700; font-size:13.5px;}
+.cat-header .ccount{ font-size:11px; color:var(--ink-soft); font-family:var(--mono);}
+.cat-header .ctotal{ font-family:var(--mono); font-weight:800; font-size:13.5px;}
+.cat-header .cpct{ font-size:11px; color:var(--ink-soft); margin-left:6px; font-weight:500;}
+.cat-bar-track{ height:6px; background:var(--line);}
+.cat-bar-fill{ height:100%; background:linear-gradient(90deg,var(--blue),#7C5CFF);}
+
+.func-body{ display:none; padding:6px 16px 10px 42px; background:#fff;}
+.func-body.show{ display:block;}
+.func-row{ display:flex; align-items:center; gap:12px; padding:9px 0; border-bottom:1px solid #F1F3F6;}
+.func-row:last-child{ border-bottom:none;}
+.func-row .fl{ width:220px; font-size:12.5px; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex:none;}
+.func-track{ flex:1; background:#EEF1F5; height:7px; border-radius:4px; overflow:hidden;}
+.func-fill{ height:100%; border-radius:4px; background:#B7C4FF;}
+.func-val{ width:150px; text-align:right; font-family:var(--mono); font-size:12px; font-weight:600; white-space:nowrap; flex:none;}
+.func-val .pct{ color:var(--ink-soft); font-weight:400; margin-left:4px;}
+.needs-review-row{ background:var(--amber-soft); border-radius:6px; padding:9px 8px; margin-top:6px; border-bottom:none;}
+.needs-review-row .fl{ color:var(--amber); font-weight:700; width:auto; flex:1;}
+
+table.matrix-table{ border-spacing:0;}
+table.matrix-table thead th{ background:#F5F7FA; position:sticky; top:0; border-bottom:2px solid var(--navy); padding:10px 12px;}
+table.matrix-table thead th:first-child{ border-top-left-radius:8px;}
+table.matrix-table tbody td{ padding:11px 12px;}
+table.matrix-table tbody tr.zebra td{ background:#FAFBFD;}
+table.matrix-table tbody tr:hover td{ background:var(--blue-soft);}
+table.matrix-table tbody tr.zebra:hover td{ background:var(--blue-soft);}
+table.matrix-table .zero{ color:#D7DCE3;}
 
 table.loans{ border-collapse:collapse; width:100%; font-size:12.5px;}
 table.loans th{ text-align:left; padding:9px 10px; color:var(--ink-soft); font-weight:700; font-size:10px; text-transform:uppercase; border-bottom:2px solid var(--line);}
@@ -210,3 +264,23 @@ table.loans .num{ font-family:var(--mono); font-weight:700; text-align:right;}
 .qb-select.needs-review{ border-color:var(--red); background:var(--red-soft);}
 .warning-list{ display:flex; flex-direction:column; gap:6px; margin-bottom:16px;}
 .warning-item{ background:var(--amber-soft); color:var(--amber); border-radius:9px; padding:9px 14px; font-size:12px; font-weight:600;}
+
+/* transaction table (Bank Categorization, Personal Expense Flag drill-downs) — a
+   card variant that visually continues the upload banner's accent above it, wider
+   row padding, and a sticky Status column so it never scrolls out of view. */
+.txn-card{ border-top:3px solid var(--blue); padding-top:18px;}
+table.txn-table{ font-size:12.5px;}
+table.txn-table th{ padding:11px 10px;}
+table.txn-table td{ padding:15px 10px;}
+table.txn-table th:nth-child(5), table.txn-table td:nth-child(5),
+table.txn-table th:nth-child(6), table.txn-table td:nth-child(6){ max-width:130px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+table.txn-table tr.needs-review{ background:var(--red-soft); border-left:3px solid var(--red);}
+table.txn-table tr.needs-review td:first-child{ padding-left:7px;}
+table.txn-table tr:not(.needs-review){ border-left:3px solid transparent;}
+table.txn-table th:last-child, table.txn-table td:last-child{
+  position:sticky; right:0; z-index:2; background:var(--card);
+  box-shadow:-8px 0 12px -8px rgba(20,32,46,.15);
+}
+table.txn-table thead th:last-child{ z-index:3;}
+table.txn-table tr.needs-review td:last-child{ background:#FCEDED;}
+table.txn-table tr:hover:not(.needs-review) td:last-child{ background:#FAFBFC;}

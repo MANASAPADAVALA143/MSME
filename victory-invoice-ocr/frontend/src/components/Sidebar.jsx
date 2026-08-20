@@ -1,11 +1,16 @@
 export default function Sidebar({ view, setView, counts }) {
   const items = [
     { key: 'dashboard', label: '📊 Dashboard', cnt: null },
-    { key: 'ceo', label: '👔 CEO Dashboard', cnt: null },
+    { key: 'trends', label: '📈 Trends', cnt: null },
+    { key: 'ceoOverviewReal', label: '🎯 CEO Overview', cnt: null },
+    { key: 'categoryKpisReal', label: '📐 Category KPIs', cnt: null },
+    { key: 'breakdownReal', label: '🧩 Breakdown', cnt: null },
+    { key: 'ceo', label: '👔 CEO Dashboard (Demo)', cnt: null },
+    { key: 'ceoRef', label: '🏛️ CEO Dashboard (Reference, Demo)', cnt: null },
     { key: 'invoices', label: '📄 Invoice Processing', cnt: counts.invoiceReview },
     { key: 'bank', label: '🏦 Bank Categorization', cnt: counts.bankNeedsReview },
     { key: 'coa', label: '📚 Chart of Accounts', cnt: null },
-    { key: 'vendors', label: '🤝 Vendors & Parties', cnt: null },
+    { key: 'vendors', label: '🤝 Vendor Dashboard', cnt: null },
     { key: 'loans', label: '🔁 Related Party Loans', cnt: null },
     { key: 'personal', label: '🚩 Personal Expense Flag', cnt: counts.personalFlagged || null },
     { key: 'export', label: '📤 Export', cnt: null },

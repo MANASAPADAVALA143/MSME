@@ -2,6 +2,9 @@
 Excel export for categorized bank transactions. "Bank Account No." is included
 as-is (it's already pre-shortened, e.g. "BOA 0593") — never combined with any
 other field in a way that could reconstruct more than what's already shown.
+
+Column order: the original 8 uploaded columns, unchanged, then Category, then Status —
+per spec, this is real appended data in the export file, not just a UI-only label.
 """
 import io
 
@@ -10,10 +13,16 @@ from openpyxl.styles import Font, PatternFill
 
 COLUMNS = [
     "Date", "Bank Account No.", "Entity", "Property", "Function Name",
-    "Party Name", "Description", "Amount", "QB Account", "Status",
+    "Party Name", "Description", "Amount", "Category", "QB Account", "Status",
 ]
 
-_STATUS_LABEL = {"matched": "Matched", "recurring": "Recurring", "needs_review": "Needs Review"}
+
+def _status_label(t: dict) -> str:
+    if t.get("is_personal"):
+        return "Flagged — Personal"
+    if t.get("status") == "needs_review":
+        return "Needs Review"
+    return "Categorized"
 
 
 def generate_bank_excel(transactions: list[dict]) -> bytes:
@@ -38,13 +47,14 @@ def generate_bank_excel(transactions: list[dict]) -> bytes:
             t.get("party_name") or "",
             t.get("description") or "",
             t.get("amount"),
+            t.get("category") or "",
             t.get("qb_account") or "",
-            _STATUS_LABEL.get(t.get("status"), t.get("status") or ""),
+            _status_label(t),
         ]
         for col_idx, value in enumerate(values, start=1):
             ws.cell(row=row_idx, column=col_idx, value=value)
 
-    widths = [12, 14, 24, 22, 20, 26, 30, 12, 30, 14]
+    widths = [12, 14, 24, 22, 20, 26, 30, 12, 30, 34, 16]
     for col_idx, width in enumerate(widths, start=1):
         ws.column_dimensions[chr(64 + col_idx)].width = width
 

@@ -10,6 +10,7 @@ export default function BankCategorization({ slug }) {
   const client = useMemo(() => makeClient(slug), [slug])
   const { entities, properties, refresh: refreshFilters } = useBankFilters(client)
   const [accounts, setAccounts] = useState([])
+  const [categories, setCategories] = useState([])
   const [transactions, setTransactions] = useState([])
   const [uploading, setUploading] = useState(false)
   const [serverError, setServerError] = useState('')
@@ -17,7 +18,9 @@ export default function BankCategorization({ slug }) {
   const [entity, setEntity] = useState('All Entities')
   const [property, setProperty] = useState('All Properties')
   const [status, setStatus] = useState('All')
+  const [category, setCategory] = useState('All Categories')
   const [q, setQ] = useState('')
+  const [downloading, setDownloading] = useState(false)
 
   const refreshTransactions = useCallback(async () => {
     try {
@@ -26,6 +29,7 @@ export default function BankCategorization({ slug }) {
           entity: entity === 'All Entities' ? undefined : entity,
           property: property === 'All Properties' ? undefined : property,
           status: status === 'All' ? undefined : status,
+          category: category === 'All Categories' ? undefined : category,
           q: q || undefined,
         },
       })
@@ -34,12 +38,13 @@ export default function BankCategorization({ slug }) {
     } catch (err) {
       setServerError('Could not load transactions.')
     }
-  }, [client, entity, property, status, q])
+  }, [client, entity, property, status, category, q])
 
   useEffect(() => { refreshTransactions() }, [refreshTransactions])
 
   useEffect(() => {
     client.get('/bank/accounts').then(({ data }) => setAccounts(data)).catch(() => {})
+    client.get('/bank/categories').then(({ data }) => setCategories(data)).catch(() => {})
   }, [client])
 
   async function handleFile(file) {
@@ -72,6 +77,34 @@ export default function BankCategorization({ slug }) {
     }
   }
 
+  async function handleDownload() {
+    setDownloading(true)
+    setServerError('')
+    try {
+      const res = await client.get('/bank/export', {
+        responseType: 'blob',
+        params: {
+          entity: entity === 'All Entities' ? undefined : entity,
+          property: property === 'All Properties' ? undefined : property,
+          status: status === 'All' ? undefined : status,
+          category: category === 'All Categories' ? undefined : category,
+        },
+      })
+      const url = window.URL.createObjectURL(new Blob([res.data]))
+      const a = document.createElement('a')
+      a.href = url
+      a.download = 'victory-bank-transactions-export.xlsx'
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      window.URL.revokeObjectURL(url)
+    } catch (err) {
+      setServerError('Export failed — no transactions match the current filters.')
+    } finally {
+      setDownloading(false)
+    }
+  }
+
   const needsReviewCount = transactions.filter((t) => t.status === 'needs_review').length
 
   return (
@@ -97,7 +130,7 @@ export default function BankCategorization({ slug }) {
         </div>
       )}
 
-      <div className="card">
+      <div className="card txn-card">
         <div className="card-head">
           <div>
             <h2>Transactions</h2>
@@ -118,7 +151,14 @@ export default function BankCategorization({ slug }) {
               <option value="recurring">Recurring</option>
               <option value="needs_review">Needs Review</option>
             </select>
+            <select value={category} onChange={(e) => setCategory(e.target.value)}>
+              <option>All Categories</option>
+              {categories.map((c) => <option key={c}>{c}</option>)}
+            </select>
             <input type="text" placeholder="Search party, description, account…" value={q} onChange={(e) => setQ(e.target.value)} />
+            <button className="export-btn" onClick={handleDownload} disabled={!transactions.length || downloading} title="Download current view as Excel — includes any manual overrides you've made">
+              {downloading ? '⬇ Preparing…' : '⬇ Download Excel'}
+            </button>
           </div>
         </div>
         <div className="scrollbox">

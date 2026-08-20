@@ -8,7 +8,7 @@ from slowapi.errors import RateLimitExceeded
 from app.core.config import settings
 from app.db import init_db
 from app.limiter import limiter
-from app.routers import bank, dashboard, invoices
+from app.routers import bank, ceo, dashboard, invoices, trends, vendor_dashboard
 from app.services.categorization import seed_default_rules
 
 logging.basicConfig(level=logging.INFO)
@@ -36,6 +36,9 @@ def on_startup():
 app.include_router(invoices.router)
 app.include_router(bank.router)
 app.include_router(dashboard.router)
+app.include_router(trends.router)
+app.include_router(ceo.router)
+app.include_router(vendor_dashboard.router)
 
 
 @app.get("/healthz")

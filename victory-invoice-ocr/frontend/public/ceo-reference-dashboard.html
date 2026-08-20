@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Real Estate CEO Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --text-xs: clamp(0.75rem, 0.7rem + 0.25vw, 0.875rem);
+      --text-sm: clamp(0.875rem, 0.8rem + 0.35vw, 1rem);
+      --text-base: clamp(1rem, 0.95rem + 0.25vw, 1.05rem);
+      --text-lg: clamp(1.125rem, 1rem + 0.75vw, 1.35rem);
+      --text-xl: clamp(1.4rem, 1.2rem + 1vw, 1.9rem);
+      --space-1: .25rem; --space-2: .5rem; --space-3: .75rem; --space-4: 1rem; --space-5: 1.25rem; --space-6: 1.5rem; --space-8: 2rem; --space-10: 2.5rem; --space-12: 3rem;
+      --color-bg: #f7f6f2; --color-surface:#f9f8f5; --color-surface-2:#fbfbf9; --color-surface-offset:#edeae5; --color-border:#d4d1ca;
+      --color-text:#28251d; --color-text-muted:#6e6a62; --color-primary:#01696f; --color-primary-2:#0c4e54; --color-success:#437a22; --color-warning:#964219; --color-error:#a12c7b; --color-blue:#006494; --color-gold:#d19900;
+      --shadow-sm: 0 1px 2px rgba(0,0,0,.05); --shadow-md: 0 8px 24px rgba(0,0,0,.08);
+      --radius-sm:.5rem; --radius-md:.9rem; --radius-lg:1.2rem; --font-body:'Inter', sans-serif;
+    }
+    [data-theme="dark"] {
+      --color-bg:#171614; --color-surface:#1c1b19; --color-surface-2:#201f1d; --color-surface-offset:#2a2824; --color-border:#393836;
+      --color-text:#e5e2dc; --color-text-muted:#a8a39a; --color-primary:#4f98a3; --color-primary-2:#73b5bf; --color-success:#78b654; --color-warning:#d28b5d; --color-error:#d163a7; --color-blue:#6aaed6; --color-gold:#e2b64b;
+      --shadow-sm: 0 1px 2px rgba(0,0,0,.25); --shadow-md: 0 8px 24px rgba(0,0,0,.35);
+    }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family:var(--font-body); background:var(--color-bg); color:var(--color-text); font-size:var(--text-base); }
+    .app { display:grid; grid-template-columns:280px 1fr; min-height:100vh; }
+    .sidebar { position:sticky; top:0; height:100vh; padding:1.5rem; background:linear-gradient(180deg,var(--color-surface),var(--color-surface-2)); border-right:1px solid var(--color-border); overflow:auto; }
+    .logo { display:flex; gap:.8rem; align-items:center; margin-bottom:1.5rem; }
+    .logo-mark { width:42px; height:42px; border-radius:12px; background:linear-gradient(135deg,var(--color-primary),var(--color-blue)); display:grid; place-items:center; color:#fff; font-weight:800; }
+    .logo h1 { margin:0; font-size:var(--text-lg); }
+    .logo p { margin:.15rem 0 0; color:var(--color-text-muted); font-size:var(--text-xs); }
+    .nav { display:flex; flex-direction:column; gap:.45rem; }
+    .nav button { text-align:left; width:100%; padding:.85rem 1rem; border-radius:.9rem; border:1px solid transparent; color:var(--color-text); background:transparent; font-size:var(--text-sm); cursor:pointer; }
+    .nav button.active,.nav button:hover { background:var(--color-surface-offset); border-color:var(--color-border); }
+    .topbar { position:sticky; top:0; z-index:20; display:flex; justify-content:space-between; gap:1rem; align-items:center; padding:1rem 1.5rem; background:color-mix(in srgb,var(--color-bg) 88%,transparent); backdrop-filter:blur(12px); border-bottom:1px solid var(--color-border); }
+    .topbar h2 { margin:0; font-size:var(--text-xl); }
+    .subtle { color:var(--color-text-muted); font-size:var(--text-sm); }
+    .toolbar { display:flex; flex-wrap:wrap; gap:.75rem; align-items:center; }
+    select,.theme-toggle { border:1px solid var(--color-border); background:var(--color-surface); color:var(--color-text); border-radius:.8rem; padding:.75rem .9rem; }
+    .content { padding:1.5rem; }
+    .section { display:none; gap:1.25rem; }
+    .section.active { display:grid; }
+    .kpi-grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:1rem; }
+    .card { background:var(--color-surface); border:1px solid var(--color-border); border-radius:1.2rem; box-shadow:var(--shadow-sm); }
+    .kpi { padding:1.15rem; }
+    .label { color:var(--color-text-muted); font-size:var(--text-xs); text-transform:uppercase; letter-spacing:.08em; }
+    .value { font-size:1.7rem; font-weight:800; margin:.45rem 0; }
+    .delta { font-size:var(--text-xs); color:var(--color-text-muted); }
+    .good .value,.pill.good { color:var(--color-success); }
+    .warn .value,.pill.warn { color:var(--color-warning); }
+    .risk .value,.pill.risk { color:var(--color-error); }
+    .grid-2 { display:grid; grid-template-columns:1.2fr .8fr; gap:1rem; }
+    .panel-head { display:flex; justify-content:space-between; align-items:center; gap:1rem; padding:1rem 1rem 0; }
+    .panel-head h3 { margin:0; font-size:var(--text-lg); }
+    .panel-body { padding:1rem; }
+    .chart-wrap { height:310px; }
+    table { width:100%; border-collapse:collapse; font-size:var(--text-sm); }
+    th,td { padding:.82rem .75rem; border-bottom:1px solid var(--color-border); text-align:left; }
+    th { color:var(--color-text-muted); font-weight:600; font-size:var(--text-xs); text-transform:uppercase; letter-spacing:.06em; }
+    td.num { text-align:right; font-variant-numeric:tabular-nums; }
+    .insights { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1rem; }
+    .insight { padding:1rem; }
+    .insight h4 { margin:0 0 .45rem; font-size:1rem; }
+    .insight p { margin:0; color:var(--color-text-muted); line-height:1.5; }
+    .pill { font-size:var(--text-xs); font-weight:700; }
+    @media (max-width:1100px){ .app{grid-template-columns:1fr;} .sidebar{position:relative;height:auto;border-right:none;border-bottom:1px solid var(--color-border);} .kpi-grid,.insights,.grid-2{grid-template-columns:1fr;} .content,.topbar{padding:1rem;} .nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));} }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="logo"><div class="logo-mark">RE</div><div><h1>CEO Dashboard</h1><p>Real estate finance command center</p></div></div>
+      <nav class="nav" id="nav"></nav>
+    </aside>
+    <main>
+      <header class="topbar">
+        <div><h2 id="pageTitle">CEO Overview</h2><div class="subtle">Entity, project, property, and category-driven executive view</div></div>
+        <div class="toolbar">
+          <select><option>All Entities</option><option>Entity Alpha</option><option>Entity Beta</option></select>
+          <select><option>All Projects & Properties</option><option>Project A</option><option>Project B</option><option>Property 1</option><option>Property 2</option><option>Property 3</option></select>
+          <select><option>Q3 2026</option><option>YTD 2026</option><option>FY 2025</option></select>
+          <button class="theme-toggle" id="themeToggle">◐</button>
+        </div>
+      </header>
+      <div class="content" id="sections"></div>
+    </main>
+  </div>
+<script>
+const money=n=>'$'+n.toLocaleString(); const pct=n=>n.toFixed(1)+'%';
+const data={
+ceo:{kpis:[['Total Income',2865000,'up 8.4% vs prior quarter','good'],['Total Expense',2192000,'construction and ops spend elevated','warn'],['Net Position',673000,'portfolio remains cash positive','good'],['Occupancy Rate',94.4,'one unit vacant in Property 3','warn',true],['Avg Project Margin',9.8,'Project A trending below target','risk',true]],entityRows:[['Entity Alpha',1745000,1296000,449000,'Healthy rental and project mix'],['Entity Beta',1120000,896000,224000,'Construction-heavy quarter']],cashByGroup:{labels:['Income','Construction','Rental Ops','Payroll','Mortgage','Loans & Fees'],values:[2865,928,446,188,312,318]},insights:[['Margin watch','Project A estimated final cost now exceeds plan, pulling projected margin negative unless change orders are approved.'],['Rental stability','Portfolio occupancy is strong, but one vacant unit creates preventable drag on monthly net position.'],['Expense hygiene','Personal expense flags remain isolated and easy to review without contaminating operating performance.']]},
+category:{kpis:[['Construction Spend',928000,'largest category group this period'],['Rent Income',684000,'stable collections'],['Utilities & Ops',233000,'watch utility inflation'],['Debt Service',312000,'mortgage and lender outflows'],['Flagged Personal',19400,'manual review required']],topCategories:[['Construction — Trades & Materials',928000],['Rent Income',684000],['Mortgage',312000],['Utilities',127000],['Insurance',86000],['Payroll',188000],['Property Management / Real Estate Ops',152000],['Cleaning & Maintenance',61000],['Taxes',98000],['Personal Expenses (flagged)',19400]]},
+construction:{kpis:[['Trade & Materials Spend',928000,'Q3 spend run-rate elevated'],['Contract Backlog',1240000,'remaining contracted work'],['Pending Change Orders',146000,'approval lag needs action','warn'],['Retainage Withheld',98000,'cash timing item'],['Avg Project Margin',6.2,'dragged by Project A','risk',true]],jobCost:[['Project A',520000,548000,61,882000,-3.4],['Project B',440000,398000,54,706000,12.1],['Project C',610000,571000,69,829000,10.6]],tradeSpend:{labels:['Subcontractors','Materials','Flooring','HVAC','Masonry','Plumbing'],values:[244,210,118,136,96,124]},byProperty:{labels:['Project A','Project B','Project C'],values:[548,398,571]},insights:[['Over-budget signal','Project A actual cost already exceeds proportional budget burn and its estimated final cost implies a projected loss.'],['Change order risk','Pending change orders are large enough that delays in approval can hide true margin pressure.'],['Cash holdback','Retainage withheld is manageable, but it should stay visible in executive cash planning.']]},
+rental:{kpis:[['Total Rent Income',684000,'steady collections'],['Total Rent Expense',446000,'ops costs contained'],['Net Rental Position',238000,'portfolio positive'],['Occupancy Rate',94.4,'8 of 9 units occupied','warn',true],['Avg Collection Rate',97.2,'minor leakage only','good',true]],rentRoll:[['Property 1',3,3,252000,144000,108000],['Property 2',2,2,168000,111000,57000],['Property 3',4,3,264000,191000,73000]],opCosts:{labels:['Cleaning','Utilities','Security','Management Fees'],values:[61,127,44,88]},netByProperty:{labels:['Property 1','Property 2','Property 3'],values:[108,57,73]},insights:[['Portfolio health','Rental operations are net positive and collection performance is strong across occupied units.'],['Vacancy alert','Property 3 has one vacant unit, the clearest near-term revenue recovery opportunity.'],['Cost discipline','Utilities remain the biggest controllable operating cost line in the rental stack.']]},
+breakdowns:{kpis:[['Utilities',127000,'electric, water, gas, internet'],['Insurance',86000,'property, vehicle, medical'],['Legal & Professional',74000,'consulting and surveyor fees'],['Taxes & Licenses',131000,'property taxes and licenses'],['Cleaning & Maintenance',61000,'property upkeep']],groups:[['Utilities',127000],['Insurance',86000],['Legal & Professional',74000],['Taxes',98000],['Licenses & Permits',33000],['Security',44000],['Cleaning & Maintenance',61000],['Property Management / Real Estate Ops',152000]]},
+combined:{kpis:[['Operating Income',1359000,'rental and fee income'],['Development Spend',928000,'active projects'],['Overhead & Support',365000,'payroll, legal, admin'],['Debt & Financing',630000,'mortgage and loan flows'],['Flagged Non-Business',19400,'kept separate from ops']],bridge:{labels:['Income','Rental Ops','Construction','Overhead','Debt','Net'],values:[2865,-446,-928,-365,-453,673]}},
+ap:{kpis:[['Open AP',386000,'vendor obligations'],['Due This Week',94000,'near-term cash call'],['Past Due',28000,'priority follow-up','warn'],['Top Vendor Exposure',118000,'Builder A equivalents'],['Avg Approval Lag',4.8,'days to release','warn',true]],rows:[['Subcontractor — Builder A','Construction',118000,'5 days','Open'],['Issuer A','Credit Card Bill Payment',42000,'2 days','Queued'],['Property Management Company A','Property Ops',36000,'1 day','Open'],['Insurance Carrier','Insurance',28000,'7 days','Past Due']]},
+ar:{kpis:[['Open AR',164000,'rent and management receivables'],['Collected This Month',221000,'good run-rate'],['Overdue AR',18000,'limited aging exposure'],['Deposit Balances',54000,'held liability-related cash'],['Collection Rate',97.2,'strong collections','good',true]],rows:[['Property 1','Rent Income',72000,'Current'],['Property 2','Management Fee Income',18000,'Current'],['Property 3','Rent Income',56000,'7 days overdue'],['Application Fees','Application Fee Income',18000,'Current']]},
+bank:{kpis:[['Auto-Categorized',91.0,'high confidence rate','good',true],['Needs Review',37,'manual queue count'],['Bank Fees',12000,'service charge cluster'],['Inter-bank Transfers',286000,'internal movement'],['Return / Correction Items',9000,'watch exceptions','warn']],rows:[['Transfer to Account ...7568','Bank Transfers / Fees','Internal movement'],['Service Charges','Bank Transfers / Fees','Recurring bank cost'],['Return of Posted Check','Bank Transfers / Fees','Exception item'],['Counter Credit','Income','Deposit-side inflow']]},
+personal:{kpis:[['Flagged Personal Total',19400,'segregated from business'],['Travel & Transport',6200,'largest flagged bucket'],['Food & Groceries',4100,'routine flagged spend'],['Medical / Health',2600,'separate review trail'],['Subscriptions & Dues',1700,'small recurring leakage']],rows:[['Food (Personal)',1900],['Groceries',2200],['Medical/Health/Dental',2600],['Entertainment/Amusement/Recreation',1400],['Travel and Transportation',6200],['Membership and Association Dues',900],['Subscription Expense',800],['Hotel/Accommodations',2100],['Home Improvement Expense',1300]]}
+};
+const navSections=[['ceo','CEO Overview'],['category','Category KPIs'],['construction','Construction Overview'],['rental','Rental Overview'],['breakdowns','Breakdowns'],['combined','Combined Overview'],['ap','AP Dashboard'],['ar','AR Dashboard'],['bank','Bank Categorization'],['personal','Personal Expense Flag']];
+const navEl=document.getElementById('nav'), sectionsEl=document.getElementById('sections'), pageTitle=document.getElementById('pageTitle'); let charts=[];
+function kpiCard([label,value,sub,tone,isPct]){ const display=isPct?pct(value):money(value); return `<article class="card kpi ${tone||''}"><div class="label">${label}</div><div class="value">${display}</div><div class="delta">${sub||''}</div></article>`; }
+function chartCard(title,id){ return `<section class="card"><div class="panel-head"><h3>${title}</h3><span class="subtle">Demo data</span></div><div class="panel-body"><div class="chart-wrap"><canvas id="${id}"></canvas></div></div></section>`; }
+function tableFromRows(headers, rows, formatters=[]){ const head=headers.map(h=>`<th>${h}</th>`).join(''); const body=rows.map(r=>`<tr>${r.map((c,i)=>`<td class="${typeof c==='number'?'num':''}">${formatters[i]?formatters[i](c,r):c}</td>`).join('')}</tr>`).join(''); return `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`; }
+function insightCards(items){ return `<div class="insights">${items.map(([t,p])=>`<article class="card insight"><h4>${t}</h4><p>${p}</p></article>`).join('')}</div>`; }
+function renderSection(key){ const d=data[key]; if(key==='ceo') return `<section class="section active" data-section="${key}"><div class="kpi-grid">${d.kpis.map(kpiCard).join('')}</div><div class="grid-2"><section class="card"><div class="panel-head"><h3>Entity Performance</h3><span class="pill good">Executive view</span></div><div class="panel-body">${tableFromRows(['Entity','Income','Expense','Net Position','Comment'], d.entityRows,[null,money,money,money,null])}</div></section>${chartCard('Cash Flow by Group','chart-ceo-cash')}</div>${insightCards(d.insights)}</section>`;
+if(key==='category') return `<section class="section" data-section="${key}"><div class="kpi-grid">${d.kpis.map(kpiCard).join('')}</div>${chartCard('Top Category Groups','chart-category-top')}</section>`;
+if(key==='construction') return `<section class="section" data-section="${key}"><div class="kpi-grid">${d.kpis.map(kpiCard).join('')}</div><section class="card"><div class="panel-head"><h3>Job Cost vs. Budget</h3><span class="pill risk">Margin-sensitive</span></div><div class="panel-body">${tableFromRows(['Project','Budget','Actual Cost','% Complete','Est. Final Cost','Projected Margin'], d.jobCost,[null,money,money,v=>pct(v),money,v=>`<span class="pill ${v<0?'risk':'good'}">${pct(v)}</span>`])}</div></section><div class="grid-2">${chartCard('Trade Spend Breakdown','chart-construction-trade')}${chartCard('Spend by Property','chart-construction-property')}</div>${insightCards(d.insights)}</section>`;
+if(key==='rental') return `<section class="section" data-section="${key}"><div class="kpi-grid">${d.kpis.map(kpiCard).join('')}</div><section class="card"><div class="panel-head"><h3>Rent Roll by Property</h3><span class="pill warn">One vacancy</span></div><div class="panel-body">${tableFromRows(['Property','Units','Occupied','Income','Expense','Net Position'], d.rentRoll,[null,null,null,money,money,money])}</div></section><div class="grid-2">${chartCard('Operating Costs Breakdown','chart-rental-costs')}${chartCard('Net Position by Property','chart-rental-net')}</div>${insightCards(d.insights)}</section>`;
+if(key==='breakdowns') return `<section class="section" data-section="${key}"><div class="kpi-grid">${d.kpis.map(kpiCard).join('')}</div>${chartCard('Operating Breakdown by Group','chart-breakdowns')}</section>`;
+if(key==='combined') return `<section class="section" data-section="${key}"><div class="kpi-grid">${d.kpis.map(kpiCard).join('')}</div>${chartCard('Combined Income-to-Net Bridge','chart-combined')}</section>`;
+if(key==='ap') return `<section class="section" data-section="${key}"><div class="kpi-grid">${d.kpis.map(kpiCard).join('')}</div><section class="card"><div class="panel-head"><h3>AP Queue</h3><span class="subtle">Vendors and obligations</span></div><div class="panel-body">${tableFromRows(['Counterparty','Category','Amount','Approval Lag','Status'], d.rows,[null,null,money,null,null])}</div></section></section>`;
+if(key==='ar') return `<section class="section" data-section="${key}"><div class="kpi-grid">${d.kpis.map(kpiCard).join('')}</div><section class="card"><div class="panel-head"><h3>AR / Rent Receivables</h3><span class="subtle">Collections visibility</span></div><div class="panel-body">${tableFromRows(['Source','Category','Amount','Status'], d.rows,[null,null,money,null])}</div></section></section>`;
+if(key==='bank') return `<section class="section" data-section="${key}"><div class="kpi-grid">${d.kpis.map(kpiCard).join('')}</div><section class="card"><div class="panel-head"><h3>Bank Rules & Exceptions</h3><span class="subtle">Categorization examples</span></div><div class="panel-body">${tableFromRows(['Transaction Pattern','Mapped Group','Interpretation'], d.rows)}</div></section></section>`;
+if(key==='personal') return `<section class="section" data-section="${key}"><div class="kpi-grid">${d.kpis.map(kpiCard).join('')}</div><section class="card"><div class="panel-head"><h3>Flagged Personal Expense Review</h3><span class="pill warn">Segregated</span></div><div class="panel-body">${tableFromRows(['Category','Amount'], d.rows,[null,money])}</div></section></section>`;
+return '';
+}
+function renderAll(){ navEl.innerHTML=navSections.map(([key,label],i)=>`<button class="${i===0?'active':''}" data-target="${key}">${label}</button>`).join(''); sectionsEl.innerHTML=navSections.map(([key])=>renderSection(key)).join(''); }
+function makeBarChart(id,labels,values,color){ const el=document.getElementById(id); if(!el) return; charts.push(new Chart(el,{type:'bar',data:{labels,datasets:[{data:values,backgroundColor:color,borderRadius:8,borderSkipped:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false}},y:{beginAtZero:true}}}})); }
+function buildCharts(){ charts.forEach(c=>c.destroy()); charts=[]; makeBarChart('chart-ceo-cash',data.ceo.cashByGroup.labels,data.ceo.cashByGroup.values,'rgba(1,105,111,0.78)'); makeBarChart('chart-category-top',data.category.topCategories.map(x=>x[0]),data.category.topCategories.map(x=>x[1]/1000),'rgba(0,100,148,0.75)'); makeBarChart('chart-construction-trade',data.construction.tradeSpend.labels,data.construction.tradeSpend.values,'rgba(150,66,25,0.76)'); makeBarChart('chart-construction-property',data.construction.byProperty.labels,data.construction.byProperty.values,'rgba(161,44,123,0.7)'); makeBarChart('chart-rental-costs',data.rental.opCosts.labels,data.rental.opCosts.values,'rgba(67,122,34,0.75)'); makeBarChart('chart-rental-net',data.rental.netByProperty.labels,data.rental.netByProperty.values,'rgba(209,153,0,0.8)'); makeBarChart('chart-breakdowns',data.breakdowns.groups.map(x=>x[0]),data.breakdowns.groups.map(x=>x[1]/1000),'rgba(12,78,84,0.74)'); makeBarChart('chart-combined',data.combined.bridge.labels,data.combined.bridge.values,data.combined.bridge.values.map(v=>v<0?'rgba(150,66,25,0.74)':'rgba(1,105,111,0.76)')); }
+function activateSection(target){ document.querySelectorAll('.nav button').forEach(btn=>btn.classList.toggle('active',btn.dataset.target===target)); document.querySelectorAll('.section').forEach(sec=>sec.classList.toggle('active',sec.dataset.section===target)); pageTitle.textContent=(navSections.find(x=>x[0]===target)||[])[1]||'Dashboard'; }
+renderAll(); buildCharts(); navEl.addEventListener('click',e=>{ const btn=e.target.closest('button[data-target]'); if(!btn) return; activateSection(btn.dataset.target); }); document.getElementById('themeToggle').addEventListener('click',()=>{ const root=document.documentElement; root.setAttribute('data-theme',root.getAttribute('data-theme')==='dark'?'light':'dark'); setTimeout(buildCharts,50); });
+</script>
+</body>
+</html>

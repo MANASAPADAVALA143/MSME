@@ -8,12 +8,48 @@ from datetime import datetime
 
 from app.db import BankTransaction, SessionLocal, new_id
 from app.services.categorization import (
-    PERSONAL_SECTION, QB_ACCOUNT_INDEX, QB_ACCOUNT_SECTIONS, QB_ACCOUNTS,
-    RELATED_PARTY_SECTION, categorize,
+    GIVEN_SECTION, PERSONAL_SECTION, QB_ACCOUNT_INDEX, QB_ACCOUNT_SECTIONS, QB_ACCOUNTS,
+    RECEIVED_SECTION, categorize, category_of, load_active_rules,
 )
+
+_LOAN_SECTIONS = {RECEIVED_SECTION, GIVEN_SECTION}
 
 _DATE_FORMATS = ["%Y-%m-%d", "%m/%d/%Y", "%m-%d-%Y", "%d/%m/%Y", "%Y/%m/%d"]
 _LOAN_COUNTERPARTY = re.compile(r"^Loan (?:Payable|Receivable) — (.+)$")
+
+# Vendors & Parties is meant to be external counterparties only. Some real "Party Name"
+# values are actually the bank/card itself (a self-transfer or bill-payment reference,
+# e.g. "BOA 0593", "American Express Bill Payment") rather than a vendor — these are
+# excluded from vendor_summary() below. A bank keyword is only treated as a bank
+# reference when paired with digits (an account reference, e.g. "BOA 0593") or an
+# explicit bill/credit-card-payment phrase — "AMEX TRAVEL" or "American Family
+# Insurance" still contain a bank keyword but are real vendors and are kept.
+_BANK_KEYWORDS = ("boa", "bao", "bank of america", "chase", "citibank", "citi", "us bank", "wells fargo", "amex", "american express")
+_BILL_PAYMENT_PHRASES = ("bill payment", "credit card payment", "credit card bill")
+# Bare bank names — the party name IS the bank itself (a self-transfer counterparty,
+# e.g. "Bank of America", "JP Morgan Chase"), not a real vendor. Exact-match only
+# (after trimming/collapsing whitespace) so this never catches a real vendor whose
+# name happens to contain a bank word, e.g. "AMEX TRAVEL" or "American Family
+# Insurance" — those keep no digits, aren't a bill-payment phrase, and aren't an
+# exact bare bank name, so they stay in the vendor list.
+_BARE_BANK_NAMES = {
+    "boa", "bank of america", "chase", "jp morgan chase", "jpmorgan chase",
+    "citibank", "citi", "us bank", "u.s. bank", "wells fargo", "amex", "american express",
+}
+
+
+def _is_bank_reference(party_name: str | None) -> bool:
+    name = (party_name or "").lower()
+    if not name:
+        return False
+    normalized = re.sub(r"\s+", " ", name).strip()
+    if normalized in _BARE_BANK_NAMES:
+        return True
+    if any(phrase in name for phrase in _BILL_PAYMENT_PHRASES):
+        return True
+    has_bank_keyword = any(kw in name for kw in _BANK_KEYWORDS)
+    has_digits = bool(re.search(r"\d", name))
+    return has_bank_keyword and has_digits
 
 
 def _parse_month_key(date_str: str) -> str | None:
@@ -42,6 +78,7 @@ def _row_to_dict(row: BankTransaction) -> dict:
         "description": row.description,
         "amount": row.amount,
         "qb_account": row.qb_account,
+        "category": category_of(row.qb_account),
         "status": row.status,
         "matched_rule_id": row.matched_rule_id,
         "function_matched": row.function_matched,
@@ -56,9 +93,13 @@ def import_transactions(rows: list[dict]) -> dict:
     matched = 0
     needs_review = 0
     flagged_accounts = 0
+    rules = load_active_rules()  # fetched once for the whole batch — see load_active_rules()
     with SessionLocal() as db:
         for r in rows:
-            result = categorize(r.get("function_name"), r.get("party_name"), r.get("description"))
+            result = categorize(
+                r.get("function_name"), r.get("party_name"), r.get("description"), rules,
+                bank_account_no=r.get("bank_account_no"), amount=r.get("amount"),
+            )
             txn = BankTransaction(
                 id=new_id(),
                 upload_batch_id=batch_id,
@@ -94,7 +135,7 @@ def import_transactions(rows: list[dict]) -> dict:
     }
 
 
-def list_transactions(property_name=None, entity=None, status=None, q=None) -> list[dict]:
+def list_transactions(property_name=None, entity=None, status=None, category=None, q=None) -> list[dict]:
     with SessionLocal() as db:
         query = db.query(BankTransaction)
         if property_name and property_name != "All Properties":
@@ -104,6 +145,9 @@ def list_transactions(property_name=None, entity=None, status=None, q=None) -> l
         if status and status != "All":
             query = query.filter(BankTransaction.status == status)
         rows = query.order_by(BankTransaction.date.desc().nullslast()).all()
+
+    if category and category != "All Categories":
+        rows = [r for r in rows if category_of(r.qb_account) == category]
 
     if q:
         needle = q.lower()
@@ -200,6 +244,8 @@ def vendor_summary(property_name=None, entity=None) -> list[dict]:
 
     parties: dict[str, dict] = {}
     for r in rows:
+        if _is_bank_reference(r.party_name):
+            continue
         name = r.party_name or "Unknown"
         p = parties.setdefault(name, {"party_name": name, "count": 0, "total_amount": 0.0, "categorized_count": 0})
         p["count"] += 1
@@ -220,16 +266,18 @@ def related_party_loans(property_name=None, entity=None) -> list[dict]:
     """Aggregates transactions matched to a 'Loan Payable/Receivable — {Counterparty}'
     account by counterparty. Positive amounts = cash received (increases what Victory
     owes); negative amounts = cash given/repaid (increases what's owed to Victory).
-    Counterparty accounts here are an EXAMPLE starter set — see categorization.py."""
+    Counterparties: KBM Realty, Bonita Harrison, Sunshine, 3rd Eye Builders, True North
+    Property Mgt, Robinhood Account, Northern Trust — real, from Victory's actual data."""
     with SessionLocal() as db:
         rows = _filtered_rows(db, property_name, entity)
 
     counterparties: dict[str, dict] = {}
     for r in rows:
-        if not r.qb_account or QB_ACCOUNT_INDEX.get(r.qb_account, {}).get("section") != RELATED_PARTY_SECTION:
+        if not r.qb_account or QB_ACCOUNT_INDEX.get(r.qb_account, {}).get("section") not in _LOAN_SECTIONS:
             continue
         m = _LOAN_COUNTERPARTY.match(r.qb_account)
         name = m.group(1) if m else r.qb_account
+        name = re.sub(r"\s*\(Related Party\)$", "", name)
         c = counterparties.setdefault(name, {"party": name, "received": 0.0, "given": 0.0, "count": 0})
         c["count"] += 1
         if r.amount >= 0:
@@ -259,7 +307,7 @@ def personal_expense_summary(property_name=None, entity=None) -> dict:
         a["count"] += 1
 
     accounts = sorted(
-        [{"account": a["account"], "amount": round(a["amount"], 2), "count": a["count"]} for a in by_account.values()],
+        [{"account": a["account"], "category": category_of(a["account"]), "amount": round(a["amount"], 2), "count": a["count"]} for a in by_account.values()],
         key=lambda a: abs(a["amount"]), reverse=True,
     )
     return {

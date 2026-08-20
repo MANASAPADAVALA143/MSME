@@ -9,17 +9,16 @@ export default function BankTransactionsTable({ transactions, accounts, onAccoun
   }
 
   return (
-    <table className="review">
+    <table className="review txn-table">
       <thead>
         <tr>
-          <th>Status</th><th>Date</th><th>Bank Acct</th><th>Entity</th><th>Property</th>
-          <th>Function Name</th><th>Party Name</th><th>Description</th><th>Amount</th><th>QB Account</th>
+          <th>Date</th><th>Bank Acct</th><th>Entity</th><th>Property</th>
+          <th>Function Name</th><th>Party Name</th><th>Description</th><th>Amount</th><th>Category</th><th>QB Account</th><th>Status</th>
         </tr>
       </thead>
       <tbody>
         {transactions.map((t) => (
           <tr key={t.id} className={t.status === 'needs_review' ? 'needs-review' : ''}>
-            <td><span className={`conf-dot ${STATUS_DOT[t.status] || 'low'}`} />{STATUS_LABEL[t.status] || t.status}</td>
             <td>{t.date || '—'}</td>
             <td>
               {t.bank_account_no || '—'}
@@ -31,6 +30,7 @@ export default function BankTransactionsTable({ transactions, accounts, onAccoun
             <td>{t.party_name || '—'}</td>
             <td style={{ maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis' }}>{t.description || '—'}</td>
             <td>{fmtCur(t.amount)}</td>
+            <td>{t.category ? <span className="category-tag">{t.category}</span> : <span className="zero">—</span>}</td>
             <td>
               <select
                 className={`qb-select ${t.status === 'needs_review' ? 'needs-review' : ''}`}
@@ -42,6 +42,7 @@ export default function BankTransactionsTable({ transactions, accounts, onAccoun
               </select>
               {t.is_personal && <span className="cat-flag">PERSONAL</span>}
             </td>
+            <td><span className={`conf-dot ${STATUS_DOT[t.status] || 'low'}`} />{STATUS_LABEL[t.status] || t.status}</td>
           </tr>
         ))}
       </tbody>

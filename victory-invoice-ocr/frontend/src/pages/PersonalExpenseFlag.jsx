@@ -57,17 +57,19 @@ export default function PersonalExpenseFlag({ slug }) {
           ) : (
             <table className="pivot">
               <thead>
-                <tr><th>QB Account</th><th># Transactions</th><th>Amount</th></tr>
+                <tr><th>Category</th><th>QB Account</th><th># Transactions</th><th>Amount</th></tr>
               </thead>
               <tbody>
                 {summary.by_account.map((a) => (
                   <tr className="flagged" key={a.account}>
+                    <td>{a.category ? <span className="category-tag">{a.category}</span> : <span className="zero">—</span>}</td>
                     <td>{a.account}<span className="cat-flag">PERSONAL</span></td>
                     <td>{a.count} txns</td>
                     <td>{fmtCur(a.amount)}</td>
                   </tr>
                 ))}
                 <tr className="total-row">
+                  <td></td>
                   <td>Total Flagged</td>
                   <td>{summary.total_count} txns</td>
                   <td>{fmtCur(summary.total_amount)}</td>

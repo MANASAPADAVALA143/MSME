@@ -76,16 +76,16 @@ export default function BankExport({ slug }) {
 
       <div className="card" style={{ marginTop: 16 }}>
         <h2>Export Preview</h2>
-        <p className="cardsub">Columns: Date, Bank Account No., Entity, Property, Function Name, Party Name, Description, Amount, QB Account, Status</p>
+        <p className="cardsub">Columns: Date, Bank Account No., Entity, Property, Function Name, Party Name, Description, Amount, Category, QB Account, Status</p>
         <div className="scrollbox">
           {transactions.length === 0 ? (
             <div className="empty-note">No transactions in this scope.</div>
           ) : (
-            <table className="review">
+            <table className="review txn-table">
               <thead>
                 <tr>
                   <th>Date</th><th>Bank Acct</th><th>Entity</th><th>Property</th><th>Function Name</th>
-                  <th>Party Name</th><th>Description</th><th>Amount</th><th>QB Account</th><th>Status</th>
+                  <th>Party Name</th><th>Description</th><th>Amount</th><th>Category</th><th>QB Account</th><th>Status</th>
                 </tr>
               </thead>
               <tbody>
@@ -99,6 +99,7 @@ export default function BankExport({ slug }) {
                     <td>{t.party_name || '—'}</td>
                     <td>{t.description || '—'}</td>
                     <td>{fmtCur(t.amount)}</td>
+                    <td>{t.category ? <span className="category-tag">{t.category}</span> : <span className="zero">—</span>}</td>
                     <td>{t.qb_account || '—'}</td>
                     <td><span className={`status-chip ${t.status === 'needs_review' ? 'review' : 'confirmed'}`}>{STATUS_LABEL[t.status] || t.status}</span></td>
                   </tr>
