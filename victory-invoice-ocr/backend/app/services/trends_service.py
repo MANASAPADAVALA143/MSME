@@ -57,7 +57,7 @@ def _filtered_rows(db, property_name=None, entity=None):
         query = query.filter(BankTransaction.property_name == property_name)
     if entity and entity != "All Entities":
         query = query.filter(BankTransaction.entity_name == entity)
-    return [r for r in query.all() if r.status != "needs_review" and r.qb_account]
+    return [r for r in query.all() if r.status != "needs_review" and r.qb_account and not r.excluded_from_totals]
 
 
 def _pct_change(current: float, prior: float) -> float | None:

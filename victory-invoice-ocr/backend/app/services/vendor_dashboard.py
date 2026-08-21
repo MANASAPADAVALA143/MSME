@@ -35,7 +35,7 @@ def _filtered_bank_rows(db, property_name=None, entity=None):
         query = query.filter(BankTransaction.property_name == property_name)
     if entity and entity != "All Entities":
         query = query.filter(BankTransaction.entity_name == entity)
-    rows = [r for r in query.all() if not _is_bank_reference(r.party_name) and r.party_name]
+    rows = [r for r in query.all() if not _is_bank_reference(r.party_name) and r.party_name and not r.excluded_from_totals]
     return rows
 
 

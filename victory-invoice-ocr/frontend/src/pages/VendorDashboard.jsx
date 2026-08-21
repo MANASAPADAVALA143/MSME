@@ -81,7 +81,7 @@ export default function VendorDashboard({ slug }) {
     if (!contentRef.current) return
     setDownloading(true)
     try {
-      await downloadSectionsAsPdf([{ el: contentRef.current, label: 'Vendor Dashboard' }], 'victory-vendor-dashboard.pdf')
+      await downloadSectionsAsPdf([{ el: contentRef.current, label: 'Vendor Dashboard' }], 'victory-vendor-dashboard.pdf', { singlePage: true })
     } finally {
       setDownloading(false)
     }

@@ -12,6 +12,7 @@ import BankExport from './BankExport.jsx'
 import CeoDashboard from '../ceo/CeoDashboard.jsx'
 import CeoReferenceDashboard from './CeoReferenceDashboard.jsx'
 import CeoOverviewReal from './CeoOverviewReal.jsx'
+import IncomeStatementReal from './IncomeStatementReal.jsx'
 import CategoryKpisReal from './CategoryKpisReal.jsx'
 import BreakdownReal from './BreakdownReal.jsx'
 import { makeClient } from '../api'
@@ -20,6 +21,7 @@ const PAGES = {
   dashboard: DashboardView,
   trends: TrendsView,
   ceoOverviewReal: CeoOverviewReal,
+  incomeStatementReal: IncomeStatementReal,
   categoryKpisReal: CategoryKpisReal,
   breakdownReal: BreakdownReal,
   ceo: CeoDashboard,

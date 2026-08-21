@@ -23,11 +23,14 @@ async def upload_bank_file(request: Request, slug: str, file: UploadFile):
     if len(raw) > settings.max_file_size_mb * 1024 * 1024:
         raise HTTPException(status_code=400, detail=f"File exceeds the {settings.max_file_size_mb}MB size limit.")
     try:
-        rows, warnings = parse_bank_file(raw, file.filename or "")
+        rows, warnings, excluded_count = parse_bank_file(raw, file.filename or "")
     except ImportError_ as exc:
         raise HTTPException(status_code=400, detail=str(exc))
-    result = bank_service.import_transactions(rows)
+    result = bank_service.import_transactions(rows) if rows else {
+        "batch_id": None, "inserted": 0, "matched": 0, "needs_review": 0, "bank_account_flagged_count": 0,
+    }
     result["warnings"] = warnings
+    result["excluded_count"] = excluded_count
     return result
 
 

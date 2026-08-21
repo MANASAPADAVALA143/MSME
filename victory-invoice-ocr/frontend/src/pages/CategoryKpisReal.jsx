@@ -3,7 +3,7 @@ import ScopeBar from '../components/ScopeBar.jsx'
 import { useBankFilters } from '../hooks/useBankFilters'
 import { makeClient } from '../api'
 import { fmtCur } from '../format'
-import { downloadSectionsAsPdf, sleep } from '../pdfExport'
+import { downloadSectionsAsPdf } from '../pdfExport'
 
 const CATEGORY_KPI_TABS = [
   { key: 'spendMix', label: 'Spend Mix' },
@@ -334,19 +334,13 @@ export default function CategoryKpisReal({ slug }) {
 
   useEffect(() => { refresh() }, [refresh])
 
-  async function handleDownloadAllTabsPdf() {
+  async function handleDownloadPdf() {
+    if (!contentRef.current) return
     setDownloading(true)
-    const originalTab = tab
     try {
-      const sections = []
-      for (const t of CATEGORY_KPI_TABS) {
-        setTab(t.key)
-        await sleep(1100)
-        if (contentRef.current) sections.push({ el: contentRef.current, label: t.label })
-      }
-      await downloadSectionsAsPdf(sections, 'victory-category-kpis.pdf')
+      const currentTabLabel = CATEGORY_KPI_TABS.find((t) => t.key === tab)?.label || 'Category KPIs'
+      await downloadSectionsAsPdf([{ el: contentRef.current, label: currentTabLabel }], 'victory-category-kpis.pdf')
     } finally {
-      setTab(originalTab)
       setDownloading(false)
     }
   }
@@ -359,8 +353,8 @@ export default function CategoryKpisReal({ slug }) {
           <div className="breadcrumb"><span className="live-dot" />Derived metrics across every category group — real uploaded data</div>
         </div>
         <div className="topbar-actions">
-          <button className="refresh-btn" onClick={handleDownloadAllTabsPdf} disabled={downloading}>
-            {downloading ? '⬇ Preparing all tabs…' : '⬇ Download All Tabs PDF'}
+          <button className="refresh-btn" onClick={handleDownloadPdf} disabled={downloading}>
+            {downloading ? '⬇ Preparing…' : '⬇ Download PDF'}
           </button>
         </div>
       </div>

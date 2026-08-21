@@ -36,7 +36,7 @@ def _filtered_rows(db, property_name=None, entity=None):
         query = query.filter(BankTransaction.property_name == property_name)
     if entity and entity != "All Entities":
         query = query.filter(BankTransaction.entity_name == entity)
-    return [r for r in query.all() if r.status != "needs_review" and r.qb_account]
+    return [r for r in query.all() if r.status != "needs_review" and r.qb_account and not r.excluded_from_totals]
 
 
 def _pct(numerator: float, denominator: float) -> float | None:
@@ -560,20 +560,43 @@ def ceo_overview(property_name=None, entity=None) -> dict:
     """Reuses category_kpis() and breakdown_matrices() for every $ figure that
     also appears on those screens — never a second, independently-computed path
     for the same category. Only cash_in/cash_out/net_position and the per-entity
-    ranking are computed fresh here, since neither appears on Category KPIs."""
-    with SessionLocal() as db:
-        rows = _filtered_rows(db, property_name, entity)
+    ranking are computed fresh here, since neither appears on Category KPIs.
 
-    if not rows:
+    Cash In / Cash Out / Net Position use ALL rows regardless of categorization
+    status — real money moved whether or not a Function Name has been mapped to a
+    category yet, so a needs_review row's $ still belongs in cash flow. Every
+    other figure on this screen (via category_kpis()/breakdown_matrices()) still
+    correctly excludes needs_review, since those genuinely require a category."""
+    with SessionLocal() as db:
+        query = db.query(BankTransaction)
+        if property_name and property_name != "All Properties":
+            query = query.filter(BankTransaction.property_name == property_name)
+        if entity and entity != "All Entities":
+            query = query.filter(BankTransaction.entity_name == entity)
+        all_rows_incl_excluded = query.all()
+
+    if not all_rows_incl_excluded:
         return {"has_data": False, "reason": "No categorized transactions found for the current filters."}
+
+    # Rows tagged excluded_from_totals (specific personal-card Bank Account No. refs)
+    # are kept in the DB but must not count toward Cash In/Cash Out/Net Position or
+    # any other total on this screen — see excluded_from_totals on BankTransaction.
+    all_rows = [r for r in all_rows_incl_excluded if not r.excluded_from_totals]
+    excluded_rows = [r for r in all_rows_incl_excluded if r.excluded_from_totals]
 
     ck = category_kpis(property_name=property_name, entity=entity)
     bm = breakdown_matrices(property_name=property_name, entity=entity)
     spend_by_group = {s["group"]: s for s in ck["spend_mix"]}
 
-    cash_in = sum(r.amount for r in rows if r.amount >= 0)
-    cash_out = sum(-r.amount for r in rows if r.amount < 0)
+    cash_in = sum(r.amount for r in all_rows if r.amount >= 0)
+    cash_out = sum(-r.amount for r in all_rows if r.amount < 0)
     net_position = round(cash_in - cash_out, 2)
+
+    # Credit Card Expenses — positive-amount rows tied to the specific personal-card
+    # Bank Account No. refs (excluded_from_totals). These are real expense-type
+    # transactions, not income, so they're shown separately here rather than folded
+    # into Cash In/Cash Out.
+    credit_card_expenses = round(sum(r.amount for r in excluded_rows if r.amount > 0), 2)
 
     legal_professional_spend = spend_by_group.get("Legal & Professional", {}).get("amount", 0.0)
 
@@ -588,9 +611,10 @@ def ceo_overview(property_name=None, entity=None) -> dict:
     debt_service_load_pct_of_cash_in = _pct(debt_outflow, cash_in)
 
     # Card 3: Net Cash Position by Entity — every entity in scope, ranked
-    # worst-first, top 5.
+    # worst-first, top 5. Uses all_rows for the same reason Cash In/Out does —
+    # real money moved regardless of categorization status.
     entity_positions = {}
-    for r in rows:
+    for r in all_rows:
         name = _entity_of(r.entity_name)
         e = entity_positions.setdefault(name, {"entity": name, "inflow": 0.0, "outflow": 0.0})
         if r.amount >= 0:
@@ -642,8 +666,9 @@ def ceo_overview(property_name=None, entity=None) -> dict:
         "has_data": True,
         "cash_in": round(cash_in, 2),
         "cash_out": round(cash_out, 2),
+        "credit_card_expenses": credit_card_expenses,
         "net_position": net_position,
-        "transaction_count": len(rows),
+        "transaction_count": len(all_rows),
         "personal_expense_flag_total": spend_by_group.get(PERSONAL_SECTION, {}).get("amount", 0.0),
         "legal_professional_spend": legal_professional_spend,
         "related_party_net_position": related_party_net,
@@ -661,4 +686,120 @@ def ceo_overview(property_name=None, entity=None) -> dict:
         "open_ar_note": "Not available — this app doesn't track AR/rent receivables separately from categorized bank inflow yet.",
         "negative_cash_report_note": "Not available — a real projection needs upcoming AP/mortgage due dates and a cash-flow forecast, neither of which this app captures yet. The Anomaly Flags panel below is the honest real-data substitute: it flags categories with unusual month-over-month movement.",
         "construction_performance_note": "Job-cost-vs-budget isn't available — project budgets, contract backlog, change orders, and retainage aren't tracked yet. Real spend by property is shown below instead.",
+    }
+
+
+# True-expense category groups shown as their own Operating Expenses line, taken
+# as-is from category_kpis()'s group_totals (net signed $, flipped to a positive
+# expense magnitude here) — never recomputed from raw rows.
+_TRUE_EXPENSE_CATEGORIES = [
+    _PAYROLL, _INSURANCE, "Legal & Professional", "Property Management / Real Estate Ops",
+    "Rent Expense", _TAXES, "Licenses & Permits", "Utilities", "Security",
+    _CONSTRUCTION, "Cleaning & Maintenance", _OTHER_UNCLASSIFIED,
+]
+
+# Individual QB Accounts within Mortgage / Bank Transfers & Fees / Loans — Given —
+# the three categories that must be SPLIT rather than taken whole, per the
+# explicit accounting classification in this task.
+_MORTGAGE_INTEREST_ACCOUNT = "Mortgage Interest Expense"
+_MORTGAGE_PAYABLE_ACCOUNT = "Mortgage Payable"
+_BANK_FEE_ACCOUNTS = ["Bank Fees", "Service Fee", "Returned Check"]
+_INTERNAL_TRANSFER_ACCOUNTS = [
+    "Internal Transfer — BOA ...7568", "Internal Transfer — ...9518",
+    "Internal Transfer — General", "Internal Transfer — Correction",
+]
+_LOAN_EXPENSE_FEE_ACCOUNT = "Loan Expense/Fees"
+_CAR_LOAN_ACCOUNT = "Car Loan Expense"
+
+
+def income_statement(property_name=None, entity=None) -> dict:
+    """Real P&L, built from category_kpis()'s already-correct group totals — not
+    a fourth aggregation path. The only new computation here is a QB-Account-level
+    split within three categories (Mortgage, Bank Transfers/Fees, Loans — Given)
+    that category_kpis() intentionally keeps whole, using the exact same row set
+    (_filtered_rows()) category_kpis() itself reads from.
+
+    READ ONLY — SELECT-only queries, same as every other function in this file."""
+    with SessionLocal() as db:
+        rows = _filtered_rows(db, property_name, entity)
+
+    if not rows:
+        return {"has_data": False, "reason": "No categorized transactions found for the current filters."}
+
+    ck = category_kpis(property_name=property_name, entity=entity)
+    group_totals = {g["group"]: g["amount"] for g in ck["group_totals"]}
+
+    account_totals: dict[str, float] = {}
+    for r in rows:
+        account_totals[r.qb_account] = account_totals.get(r.qb_account, 0.0) + r.amount
+
+    def acct(name: str) -> float:
+        return account_totals.get(name, 0.0)
+
+    revenue = round(group_totals.get(_REVENUE, 0.0), 2)
+
+    expense_lines = [
+        {"label": cat, "amount": round(-group_totals.get(cat, 0.0), 2)}
+        for cat in _TRUE_EXPENSE_CATEGORIES
+    ]
+
+    mortgage_interest = round(-acct(_MORTGAGE_INTEREST_ACCOUNT), 2)
+    mortgage_payable_principal = round(acct(_MORTGAGE_PAYABLE_ACCOUNT), 2)
+    expense_lines.append({
+        "label": "Mortgage Interest Expense",
+        "amount": mortgage_interest,
+        "note": "Only the interest portion — 'Mortgage Payable' (principal) is excluded below as a balance-sheet item, not a P&L expense.",
+    })
+
+    bank_fees = round(-sum(acct(a) for a in _BANK_FEE_ACCOUNTS), 2)
+    internal_transfers = round(sum(acct(a) for a in _INTERNAL_TRANSFER_ACCOUNTS), 2)
+    expense_lines.append({
+        "label": "Bank Fees (excl. internal transfers)",
+        "amount": bank_fees,
+        "note": "Internal Transfers are excluded — cash moving between the company's own accounts is not a P&L expense.",
+    })
+
+    loan_expense_fees = round(-acct(_LOAN_EXPENSE_FEE_ACCOUNT), 2)
+    expense_lines.append({
+        "label": "Loan Expense/Fees",
+        "amount": loan_expense_fees,
+        "note": "The one real fee line inside 'Loans — Given / Expense' — the rest of that category is financing activity, shown in the Memo section below, not here.",
+    })
+
+    total_operating_expenses = round(sum(l["amount"] for l in expense_lines), 2)
+    net_operating_income = round(revenue - total_operating_expenses, 2)
+
+    loans_received = round(group_totals.get(_RECEIVED, 0.0), 2)
+    loans_given_repaid = round(group_totals.get(_GIVEN, 0.0) - acct(_LOAN_EXPENSE_FEE_ACCOUNT), 2)
+    net_financing_activity = round(loans_received + loans_given_repaid, 2)
+    credit_card_payments = round(group_totals.get(_CC, 0.0), 2)
+    personal_expense_flag = round(group_totals.get(PERSONAL_SECTION, 0.0), 2)
+
+    car_loan_expense = round(acct(_CAR_LOAN_ACCOUNT), 2)
+
+    return {
+        "has_data": True,
+        "transaction_count": len(rows),
+        "revenue": {"label": "Revenue / Income", "amount": revenue},
+        "total_revenue": revenue,
+        "operating_expenses": expense_lines,
+        "total_operating_expenses": total_operating_expenses,
+        "net_operating_income": net_operating_income,
+        "memo": {
+            "loans_received": loans_received,
+            "loans_given_repaid": loans_given_repaid,
+            "net_financing_activity": net_financing_activity,
+            "credit_card_payments": credit_card_payments,
+            "personal_expense_flag": personal_expense_flag,
+            "mortgage_payable_principal": mortgage_payable_principal,
+            "internal_transfers": internal_transfers,
+            "car_loan_expense": car_loan_expense,
+            "car_loan_expense_note": (
+                "Not automatically moved to Operating Expenses — the task spec named only "
+                "'Loan Expense/Fees' explicitly as a real fee; 'Car Loan Expense' looks "
+                "expense-like by name too but wasn't named, so it's left here in Memo pending "
+                "your confirmation, rather than guessed either way."
+            ) if car_loan_expense else None,
+        },
+        "not_included_in_net_income_note": "Everything in the Memo section above is excluded from Net Operating Income — it is shown for context only, never summed into the P&L total above.",
     }

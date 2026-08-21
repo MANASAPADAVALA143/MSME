@@ -40,6 +40,26 @@ TRANSACTIONS_SHEET_NAME = "all bank transactions"
 # references (19 values, longest 23 chars, none with more than 4 consecutive digits).
 _LONG_DIGIT_RUN = re.compile(r"\d{6,}")
 
+# Real "Bank Account No." reference values (specific credit card identifiers) that,
+# per explicit user instruction, must be excluded entirely — never imported into the
+# database at all, regardless of sign. Originally scoped to negative amounts only;
+# extended to positive amounts too after the user identified real rows here (Peloton,
+# American Phoenix travel charges, GiftHealth medical, etc. — genuine personal-expense-
+# type spend) that were being counted as Cash In despite being expenses, not income.
+# Not a categorization rule: these rows must not appear in Cash In/Out, any category
+# total, any dashboard, anywhere, on this or any future upload. Matched
+# case-insensitively, whitespace-collapsed.
+_RAW_EXCLUDED_BANK_REFS = [
+    "#AMEX1000", "#AMEX1002", "#AMEX5000", "#Chase9457", "#Chasefreedom3727",
+    "#Chaseink4773", "#Chasesouthwest5512", "Chase - 9547", "Citi advantage - #1955",
+]
+_EXCLUDED_BANK_REFS = {re.sub(r"\s+", " ", v.strip()).lower() for v in _RAW_EXCLUDED_BANK_REFS}
+
+
+def is_excluded_bank_reference(bank_account_no: str | None, amount: float) -> bool:
+    ref_norm = re.sub(r"\s+", " ", (bank_account_no or "").strip()).lower()
+    return ref_norm in _EXCLUDED_BANK_REFS
+
 
 class ImportError_(Exception):
     pass
@@ -114,6 +134,7 @@ def _to_amount(raw) -> float:
 
 
 def _build_row(date_str, bank_account_no, entity_name, property_name, function_name, party_name, description, amount) -> dict:
+    excluded = is_excluded_bank_reference(bank_account_no, amount)
     flagged = is_suspicious_bank_account(bank_account_no)
     # Mask BEFORE this value is ever assigned into the row dict that becomes the DB record,
     # the API response, and the export file — the raw value lives only in this function's
@@ -130,16 +151,21 @@ def _build_row(date_str, bank_account_no, entity_name, property_name, function_n
         "party_name": party_name,
         "description": description,
         "amount": amount,
+        # Kept in the DB (never dropped) but excluded from Cash In/Out, category totals,
+        # and every other dashboard total — see excluded_from_totals on BankTransaction.
+        "excluded_from_totals": excluded,
     }
 
 
-def parse_bank_file(file_bytes: bytes, filename: str) -> tuple[list[dict], list[dict]]:
-    """Returns (rows, warnings). Warnings currently cover suspicious Bank Account No. values."""
+def parse_bank_file(file_bytes: bytes, filename: str) -> tuple[list[dict], list[dict], int]:
+    """Returns (rows, warnings, excluded_count). Warnings cover suspicious Bank
+    Account No. values; excluded_count is how many rows are tagged
+    excluded_from_totals — still imported, just kept out of every calculation."""
     lower = (filename or "").lower()
     if lower.endswith(".csv"):
-        rows = _parse_csv(file_bytes)
+        rows, excluded_count = _parse_csv(file_bytes)
     elif lower.endswith(".xlsx"):
-        rows = _parse_xlsx(file_bytes)
+        rows, excluded_count = _parse_xlsx(file_bytes)
     else:
         raise ImportError_("Only .xlsx and .csv files are accepted.")
 
@@ -151,7 +177,7 @@ def parse_bank_file(file_bytes: bytes, filename: str) -> tuple[list[dict], list[
         }
         for i, r in enumerate(rows) if r["bank_account_flagged"]
     ]
-    return rows, warnings
+    return rows, warnings, excluded_count
 
 
 def _find_header_row_index(rows: list[list]) -> tuple[int, dict[str, int]]:
@@ -165,7 +191,7 @@ def _find_header_row_index(rows: list[list]) -> tuple[int, dict[str, int]]:
     )
 
 
-def _parse_csv(file_bytes: bytes) -> list[dict]:
+def _parse_csv(file_bytes: bytes) -> tuple[list[dict], int]:
     text = file_bytes.decode("utf-8-sig", errors="replace")
     all_rows = list(csv.reader(io.StringIO(text)))
     if not all_rows:
@@ -181,10 +207,11 @@ def _parse_csv(file_bytes: bytes) -> list[dict]:
         return row[idx] or ""
 
     rows = []
+    excluded_count = 0
     for raw_row in all_rows[header_idx + 1:]:
         if not any((v or "").strip() for v in raw_row):
             continue
-        rows.append(_build_row(
+        built = _build_row(
             date_str=get(raw_row, "Date").strip(),
             bank_account_no=get(raw_row, "Bank Account No.").strip(),
             entity_name=get(raw_row, "Entity").strip(),
@@ -193,10 +220,13 @@ def _parse_csv(file_bytes: bytes) -> list[dict]:
             party_name=get(raw_row, "Party Name").strip(),
             description=get(raw_row, "Description").strip(),
             amount=_to_amount(get(raw_row, "Amount")),
-        ))
+        )
+        if built["excluded_from_totals"]:
+            excluded_count += 1
+        rows.append(built)
     if not rows:
         raise ImportError_("No transaction rows found in the file.")
-    return rows
+    return rows, excluded_count
 
 
 def _select_worksheet(wb):
@@ -212,7 +242,7 @@ def _select_worksheet(wb):
     return wb.active
 
 
-def _parse_xlsx(file_bytes: bytes) -> list[dict]:
+def _parse_xlsx(file_bytes: bytes) -> tuple[list[dict], int]:
     try:
         wb = load_workbook(io.BytesIO(file_bytes), read_only=True, data_only=True)
     except Exception as exc:
@@ -233,6 +263,7 @@ def _parse_xlsx(file_bytes: bytes) -> list[dict]:
         return row[idx]
 
     rows = []
+    excluded_count = 0
     for raw_row in all_rows[header_idx + 1:]:
         if raw_row is None or all(c is None for c in raw_row):
             continue
@@ -243,7 +274,7 @@ def _parse_xlsx(file_bytes: bytes) -> list[dict]:
         else:
             date_str = str(date_val).strip() if date_val is not None else ""
 
-        rows.append(_build_row(
+        built = _build_row(
             date_str=date_str,
             bank_account_no=str(get(raw_row, "Bank Account No.") or "").strip(),
             entity_name=str(get(raw_row, "Entity") or "").strip(),
@@ -252,7 +283,10 @@ def _parse_xlsx(file_bytes: bytes) -> list[dict]:
             party_name=str(get(raw_row, "Party Name") or "").strip(),
             description=str(get(raw_row, "Description") or "").strip(),
             amount=_to_amount(get(raw_row, "Amount")),
-        ))
+        )
+        if built["excluded_from_totals"]:
+            excluded_count += 1
+        rows.append(built)
     if not rows:
         raise ImportError_("No transaction rows found in the file.")
-    return rows
+    return rows, excluded_count

@@ -84,6 +84,7 @@ def _row_to_dict(row: BankTransaction) -> dict:
         "function_matched": row.function_matched,
         "is_personal": row.is_personal,
         "manually_edited": row.manually_edited,
+        "excluded_from_totals": row.excluded_from_totals,
     }
 
 
@@ -96,10 +97,15 @@ def import_transactions(rows: list[dict]) -> dict:
     rules = load_active_rules()  # fetched once for the whole batch — see load_active_rules()
     with SessionLocal() as db:
         for r in rows:
-            result = categorize(
-                r.get("function_name"), r.get("party_name"), r.get("description"), rules,
-                bank_account_no=r.get("bank_account_no"), amount=r.get("amount"),
-            )
+            excluded = bool(r.get("excluded_from_totals"))
+            # Excluded rows (specific personal-card Bank Account No. refs) never run
+            # through categorize() — no QB Account/Category is assigned at all, so
+            # they show blank in the transaction table rather than looking like a
+            # real categorized business expense.
+            if excluded:
+                result = {"qb_account": None, "status": "excluded", "matched_rule_id": None, "function_matched": False, "is_personal": False}
+            else:
+                result = categorize(r.get("function_name"), r.get("party_name"), r.get("description"), rules)
             txn = BankTransaction(
                 id=new_id(),
                 upload_batch_id=batch_id,
@@ -119,6 +125,7 @@ def import_transactions(rows: list[dict]) -> dict:
                 function_matched=result["function_matched"],
                 is_personal=result["is_personal"],
                 manually_edited=False,
+                excluded_from_totals=bool(r.get("excluded_from_totals")),
             )
             db.add(txn)
             inserted += 1
@@ -126,7 +133,7 @@ def import_transactions(rows: list[dict]) -> dict:
                 flagged_accounts += 1
             if result["status"] == "needs_review":
                 needs_review += 1
-            else:
+            elif result["status"] != "excluded":
                 matched += 1
         db.commit()
     return {
@@ -188,7 +195,7 @@ def _filtered_rows(db, property_name=None, entity=None):
         query = query.filter(BankTransaction.property_name == property_name)
     if entity and entity != "All Entities":
         query = query.filter(BankTransaction.entity_name == entity)
-    return query.all()
+    return [r for r in query.all() if not r.excluded_from_totals]
 
 
 def coa_summary(property_name=None, entity=None) -> list[dict]:

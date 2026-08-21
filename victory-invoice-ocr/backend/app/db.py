@@ -118,6 +118,11 @@ class BankTransaction(Base):
     # see categorization.is_personal_account().
     is_personal = Column(Boolean, nullable=False, default=False)
     manually_edited = Column(Boolean, nullable=False, default=False)
+    # True for rows tied to one of the specific personal-card "Bank Account No." refs
+    # (see bank_import.EXCLUDED_BANK_REFS) — kept in the DB (never deleted) but excluded
+    # from Cash In/Cash Out, category totals, and every other dashboard total. Their
+    # positive-amount sum still powers the separate "Credit Card Expenses" KPI.
+    excluded_from_totals = Column(Boolean, nullable=False, default=False, index=True)
 
 
 class CategorizationRule(Base):
@@ -151,6 +156,13 @@ def init_db():
             if "permission denied" not in str(exc).lower():
                 raise
     Base.metadata.create_all(engine)
+    if IS_POSTGRES:
+        from sqlalchemy import text
+        with engine.begin() as conn:
+            conn.execute(text(
+                f"ALTER TABLE {PG_SCHEMA}.bank_transactions "
+                f"ADD COLUMN IF NOT EXISTS excluded_from_totals BOOLEAN NOT NULL DEFAULT FALSE"
+            ))
 
 
 def dumps(obj) -> str:

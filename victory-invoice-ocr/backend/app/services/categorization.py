@@ -484,31 +484,11 @@ def load_active_rules() -> list[dict]:
         ]
 
 
-# Real "Bank Account No." reference values (credit card / bank account identifiers)
-# that, per explicit user instruction, mean this row should be categorized as
-# "Other Income" whenever the amount is negative — regardless of Function Name.
-# Matched case-insensitively, whitespace-collapsed. Literal per user request, even
-# though "Other Income" (Revenue / Income section) is unusual for a negative
-# amount — the user confirmed this exact mapping when asked to double-check it.
-_RAW_OTHER_INCOME_BANK_REFS = [
-    "#AMEX1000", "#AMEX1002", "#AMEX5000", "#Chase9457", "#Chasefreedom3727",
-    "#Chaseink4773", "#Chasesouthwest5512", "Chase - 9547", "Citi advantage - #1955",
-]
-_OTHER_INCOME_BANK_REFS = {re.sub(r"\s+", " ", v.strip()).lower() for v in _RAW_OTHER_INCOME_BANK_REFS}
-
-
-def categorize(
-    function_name: str | None, party_name: str | None, description: str | None, rules: list[dict],
-    bank_account_no: str | None = None, amount: float | None = None,
-) -> dict:
+def categorize(function_name: str | None, party_name: str | None, description: str | None, rules: list[dict]) -> dict:
     """
     Pure local matching, no external calls, no database access — `rules` must be
     pre-fetched via load_active_rules() once per batch and passed in.
 
-    Tier -1: specific Bank Account No. reference values (Amex/Chase/Citi card
-             identifiers) + a negative amount -> "Other Income" (per explicit user
-             instruction — takes priority over everything else, including a
-             matched Function Name).
     Tier 0: blank/missing Function Name -> "Other Expenses" (per explicit user
             instruction — a blank Function Name in Victory's real export represents
             miscellaneous/other office spend, not an unknown one; real data showed
@@ -522,17 +502,6 @@ def categorize(
     func_norm = _norm_func(function_name)
     party = (party_name or "").lower()
     desc = (description or "").lower()
-
-    # Tier -1: specific Bank Account No. + negative amount -> "Other Income".
-    bank_ref_norm = re.sub(r"\s+", " ", (bank_account_no or "").strip()).lower()
-    if bank_ref_norm in _OTHER_INCOME_BANK_REFS and amount is not None and amount < 0:
-        return {
-            "qb_account": "Other Income",
-            "status": "matched",
-            "matched_rule_id": None,
-            "function_matched": False,
-            "is_personal": is_personal_account("Other Income"),
-        }
 
     # Tier 0: blank Function Name -> "Other Expenses" (per user instruction — a
     # blank Function Name in Victory's real export represents miscellaneous/other

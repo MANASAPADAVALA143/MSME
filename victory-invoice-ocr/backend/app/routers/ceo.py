@@ -45,3 +45,8 @@ def get_function_entity_matrix_excl_cc_bank(slug: str, property: str | None = No
 @router.get("/category-function-breakdown")
 def get_category_function_breakdown(slug: str, property: str | None = None, entity: str | None = None):
     return ceo_kpis.category_function_breakdown(property_name=property, entity=entity)
+
+
+@router.get("/income-statement")
+def get_income_statement(slug: str, property: str | None = None, entity: str | None = None):
+    return ceo_kpis.income_statement(property_name=property, entity=entity)

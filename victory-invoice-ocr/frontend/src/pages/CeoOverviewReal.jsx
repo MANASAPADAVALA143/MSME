@@ -90,9 +90,10 @@ export default function CeoOverviewReal({ slug }) {
             <Kpi label="Legal & Professional Spend" value={fmtCur(data.legal_professional_spend)} sub="this scope, all periods uploaded" tone="amber" />
           </div>
 
-          <div className="kpis" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
-            <Kpi label="Cash In" value={fmtCur(data.cash_in)} sub={`${data.transaction_count} categorized transactions`} tone="green" />
+          <div className="kpis" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
+            <Kpi label="Cash In" value={fmtCur(data.cash_in)} sub={`${data.transaction_count} transactions, all statuses`} tone="green" />
             <Kpi label="Cash Out" value={fmtCur(data.cash_out)} sub="all category groups" tone="red" />
+            <Kpi label="Credit Card Expenses" value={fmtCur(data.credit_card_expenses)} sub="personal-card refs, excluded from Cash In/Out" tone="amber" />
             <Kpi label="Personal Expense Flag" value={fmtCur(data.personal_expense_flag_total)} sub="flagged, excluded from business ops" tone="amber" />
           </div>
 

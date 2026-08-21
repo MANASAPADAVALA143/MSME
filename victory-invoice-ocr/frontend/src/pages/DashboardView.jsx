@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import ScopeBar from '../components/ScopeBar.jsx'
 import BarList from '../components/BarList.jsx'
 import StatusDonut from '../components/StatusDonut.jsx'
@@ -6,6 +6,7 @@ import CashTrendChart from '../components/CashTrendChart.jsx'
 import { useBankFilters } from '../hooks/useBankFilters'
 import { makeClient } from '../api'
 import { fmtCur } from '../format'
+import { downloadSectionsAsPdf } from '../pdfExport'
 
 const TODAY = new Date().toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' })
 
@@ -41,6 +42,9 @@ export default function DashboardView({ slug }) {
   const [property, setProperty] = useState('All Properties')
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
+  const [showInvoiceProcessing, setShowInvoiceProcessing] = useState(false)
+  const [downloading, setDownloading] = useState(false)
+  const contentRef = useRef(null)
 
   const refresh = useCallback(async () => {
     try {
@@ -56,6 +60,16 @@ export default function DashboardView({ slug }) {
 
   useEffect(() => { refresh() }, [refresh])
 
+  async function handleDownloadPdf() {
+    if (!contentRef.current) return
+    setDownloading(true)
+    try {
+      await downloadSectionsAsPdf([{ el: contentRef.current, label: 'Dashboard' }], 'victory-dashboard.pdf')
+    } finally {
+      setDownloading(false)
+    }
+  }
+
   if (error) return <div className="upload-errors"><div className="upload-error">{error}</div></div>
   if (!data) return null
 
@@ -70,10 +84,16 @@ export default function DashboardView({ slug }) {
           <h1>Dashboard</h1>
           <div className="breadcrumb"><span className="live-dot" />Combined view · Victory Construction · {TODAY}</div>
         </div>
+        <div className="topbar-actions">
+          <button className="refresh-btn" onClick={handleDownloadPdf} disabled={downloading}>
+            {downloading ? '⬇ Preparing…' : '⬇ Download PDF'}
+          </button>
+        </div>
       </div>
 
       <ScopeBar entities={entities} properties={properties} entity={entity} property={property} onEntityChange={setEntity} onPropertyChange={setProperty} />
 
+      <div ref={contentRef}>
       <div className="card-head" style={{ marginBottom: 8 }}>
         <div><h2 style={{ fontSize: 13, margin: 0 }}>Company / Entity Overview</h2></div>
       </div>
@@ -85,16 +105,27 @@ export default function DashboardView({ slug }) {
         <Kpi label="Needs Review" value={bank.needs_review_count} sub={`${bank.unrecognized_function_count} unrecognized function names`} ic="amber" icon="⚠️" />
       </div>
 
-      <div className="card-head" style={{ marginBottom: 8, marginTop: 8 }}>
-        <div><h2 style={{ fontSize: 13, margin: 0 }}>Invoice Processing</h2></div>
+      <div
+        className="card-head"
+        style={{ marginBottom: 8, marginTop: 8, cursor: 'pointer', userSelect: 'none' }}
+        onClick={() => setShowInvoiceProcessing((v) => !v)}
+      >
+        <div>
+          <h2 style={{ fontSize: 13, margin: 0 }}>
+            <span style={{ display: 'inline-block', transition: 'transform .15s', transform: showInvoiceProcessing ? 'rotate(90deg)' : 'rotate(0deg)', marginRight: 6, fontSize: 10, color: 'var(--ink-soft)' }}>▶</span>
+            Invoice Processing
+          </h2>
+        </div>
       </div>
-      <div className="kpis">
-        <Kpi label="Invoices Processed" value={inv.total_processed} sub="this session" ic="blue" icon="📄" />
-        <Kpi label="Needs Review" value={inv.needs_review} sub="below confidence threshold" ic="amber" icon="⚠️" />
-        <Kpi label="Confirmed" value={inv.confirmed} sub="ready for export" ic="green" icon="✅" />
-        <Kpi label="Failed" value={inv.failed} sub="extraction errors" ic="red" icon="⛔" />
-        <Kpi label="Confirmed Value" value={fmtCur(inv.total_confirmed_value)} sub={`across ${inv.confirmed} invoices`} ic="purple" icon="💵" />
-      </div>
+      {showInvoiceProcessing && (
+        <div className="kpis">
+          <Kpi label="Invoices Processed" value={inv.total_processed} sub="this session" ic="blue" icon="📄" />
+          <Kpi label="Needs Review" value={inv.needs_review} sub="below confidence threshold" ic="amber" icon="⚠️" />
+          <Kpi label="Confirmed" value={inv.confirmed} sub="ready for export" ic="green" icon="✅" />
+          <Kpi label="Failed" value={inv.failed} sub="extraction errors" ic="red" icon="⛔" />
+          <Kpi label="Confirmed Value" value={fmtCur(inv.total_confirmed_value)} sub={`across ${inv.confirmed} invoices`} ic="purple" icon="💵" />
+        </div>
+      )}
 
       <div style={{ display: 'grid', gridTemplateColumns: '1.3fr 1fr', gap: 18 }}>
         <div className="card">
@@ -136,6 +167,7 @@ export default function DashboardView({ slug }) {
         <AccuracyRow metric={ap.contract_verification_compliance} />
         <AccuracyRow metric={ap.on_time_payment_rate} />
         <AccuracyRow metric={ap.error_corrections_per_cycle} />
+      </div>
       </div>
     </div>
   )
